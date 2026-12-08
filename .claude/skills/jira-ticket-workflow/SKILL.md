@@ -1,0 +1,104 @@
+---
+name: jira-ticket-workflow
+description: 使用者給 JIRA 票號（例如 abc-123、ABC-123、XYZ-456）加上需求描述時的標準流程：正規化票號與 slug、定位目標專案、檢查既有文件、以 orchestrator agent 走 SASD 規劃 → 實作 → 驗證，並以固定格式回報。使用者說「abc-123：…」「做這張票」「幫我規劃並實作 X」時使用。
+---
+
+# JIRA 票號驅動的開發流程
+
+目標：在本工作區指定票號與需求後，由 `orchestrator` agent 規劃任務、委派實作、驗證結果，文件落在工作區的 `docs/`，程式碼落在目標專案。
+
+## 0. 前提
+
+- 目前**沒有 JIRA 連線**（沒有 MCP server、沒有 `jira` CLI）。票內容必須由使用者提供；若使用者只給票號沒給需求，先問需求再開始，不要猜。
+- 先讀 `agent-workspace`（文件落點、slug、路徑規則）與 `project-catalog`（定位專案、指令、規範檔）。
+
+## 1. 解析輸入
+
+| 項目 | 規則 | 範例 |
+|---|---|---|
+| 票號 | 正規化為大寫 `<PROJECT>-<N>`；文件標頭用這個 | `abc-123` → `ABC-123` |
+| slug | 小寫票號 + kebab-case 功能名 | `abc-123-feature-name` |
+| 分支（只在使用者要求時建立） | 依該 repo 慣例；預設 `feat/<小寫票號>/<kebab>` | `feat/abc-123/feature-name` |
+| commit footer | `Refs: ABC-123` | |
+| 目標專案 | 使用者指定優先；否則依 `project-catalog` 的「定位捷徑」推斷，並在 Phase 0 回報讓使用者確認 | |
+
+票號前綴與目標專案的對應見 `project-catalog`「定位目標專案的捷徑」；一張票常同時碰兩個專案（平台端與 App 端），Phase 0 要分清楚哪一邊改、哪一邊只是契約不變。
+
+## 2. 檢查既有進度
+
+1. `ls docs/*/<slug>/`：存在就接續，不重做已完成階段。
+2. `git -C ../<project> branch --show-current` 與 `git status --short`：確認目前分支、是否有未提交改動，寫進 Phase 0 的「已確認事實」。
+
+## 3. 執行方式 A（建議）：以 Workflow 跑 `sasd-ticket`，用 `/workflows` 追蹤
+
+腳本在 `.claude/workflows/sasd-ticket.js`，把 orchestrator 的流程寫成確定性的 phase：Phase 0 定範圍 → Phase 1 需求 → Phase 2 分析 → Phase 3 設計 → Phase 4 實作 → Phase 5 驗證與審查 → Commit。每個 agent 都標上角色與任務 ID，`/workflows` 會即時顯示各階段、各 agent 的狀態。
+
+使用者說「用 workflow 跑」或「要能用 /workflows 追蹤」即視為已明確啟用 Workflow。呼叫方式：
+
+```
+Workflow({
+  name: "sasd-ticket",
+  args: {
+    workspace: "<工作區絕對路徑>",            // 必填：本 repo 根目錄，以目前目錄填入
+    ticket: "ABC-123",                       // 必填
+    requirement: "<使用者原始需求逐字>",       // 必填
+    date: "2026-11-19",                      // 必填（腳本內不能取日期）
+    slug: "abc-123-xxx",                     // 選填，未給由 Phase 0 決定
+    projects: ["<工作區上層目錄>/<project-b>"],  // 選填
+    facts: ["<project-b> 目前分支 feat/abc-123/feature-name，工作樹乾淨"],
+    excluded: ["<project-a> 既有端點不得更動"],
+    branch: "feat/abc-123/feature-name",      // 選填，不符就停
+    stopAfter: "phase5",                     // 或 "phase3"
+    approved: false,                         // high-risk 的 Phase 3 核准
+    decisions: "",                           // 使用者決策逐字，只進 Phase 4 之後
+    commit: false,                           // Phase 5 全綠後 commit；永不 push
+    customAgents: false                      // 在 agent/ 啟動且 .claude/agents 已載入時可設 true
+  }
+})
+```
+
+- 腳本會在 high-risk 的 Phase 3 之後停下並回傳 `approvalItems`。把結果整理給使用者；使用者決定後，以同一組 args 加上 `approved: true`、`decisions: "<逐字>"`、需要時 `commit: true`，並帶 `resumeFromRunId` 重跑，Phase 0–3 會直接命中快取（這些階段的 prompt 刻意不含 decisions）。
+- Phase 1–3 任一 gate 未過、Phase 4 任務 blocked、Phase 5 回修輪數用盡，腳本都會停下並在 `reason` 說明，不會硬推進。
+- 回傳物件含每個階段的結構化結果；仍依本檔第 5 節的格式回報使用者。
+
+## 3b. 執行方式 B：直接委派 orchestrator agent（沒有 Workflow 時）
+
+用 Agent tool 啟動 `orchestrator`，prompt 必須包含：
+
+```
+票號：ABC-123
+slug：abc-123-feature-name
+目標專案（絕對路徑）：<工作區上層目錄>/<project-a>（主要）、<工作區上層目錄>/<project-b>（契約不變，確認是否需配合）
+使用者原始需求（逐字）：
+> …
+驗收目標 / 使用者給的 URL、情境：
+> …
+已確認事實：目前分支、既有文件路徑、已知受影響檔案
+已排除的事：例如「既有 API 不得更動」
+限制：文件只寫工作區的 docs/*；docs/reference 只讀；不 commit；不碰 production / staging
+```
+
+orchestrator 會依 `.claude/agents/orchestrator.md` 走：Phase 0 定範圍與規模 → Phase 1–3（需求、分析、設計，各有 gate）→ Phase 4 實作 → Phase 5 驗證與審查。**high-risk**（認證、授權、租戶資料、金流、庫存、webhook、不可逆 migration）在設計與審查階段必須停下來給使用者核准。
+
+## 4. 驗證標準
+
+- 每個目標專案的測試、lint、typecheck 指令見 `project-catalog`；qa-engineer 要貼出實際指令與結果，失敗原文不改寫。
+- `project-catalog` 標明有 runtime verification recipe 的專案另做 runtime verification：有對應 recipe 才做，另起 port，不碰開發者正在跑的 server。
+- 跨專案的契約（例如 SSO 回跳 URL、token 格式、API 回應）要在 `traceability.md` 標明哪一邊驗證過。
+- 驗收條件未全過不得宣稱完成；部分完成要寫明缺哪些。
+
+## 5. 回報格式（每次回到使用者）
+
+1. **票號與 slug**、目前階段與 gate 狀態
+2. **已產出文件**（`docs/...` 路徑）
+3. **程式改動**（`../<project>/...` 檔案清單）與測試證據（指令 + 結果）
+4. **待使用者決定**（只列真的需要人決定的）
+5. **下一步**
+
+## 6. 不做的事
+
+- 不自動建分支、不自動 commit、不 push、不開 PR，除非使用者明說。要 commit 時遵守 `git-commit-convention`。
+- **絕不以 `origin/main` 為 push 目標**（含 `<branch>:main` refspec 與任何 force push）；`main` 只能經 PR 更新。
+- 建立新分支時 upstream 必須是同名遠端分支：`git push -u origin <同名分支>`（或各 repo 設 `push.default current` + `push.autoSetupRemote true`）。規則全文見 `git-commit-convention` 的「Branch & Remote Rules」。
+- 不在 `docs/reference/` 寫東西。
+- 不發明票內容、利害關係人、效能目標；沒依據的列為假設或開放問題。

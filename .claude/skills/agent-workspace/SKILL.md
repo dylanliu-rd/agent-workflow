@@ -1,0 +1,122 @@
+---
+name: agent-workspace
+description: 說明本工作區（agent-workflow repo）的配置：.claude/agents 的 SASD 多 agent 流程、.claude/skills 的共用 skills、docs/ 的任務中間文件落點與 slug 規則、目標專案的路徑寫法。任何 agent 在此工作區讀寫文件或引用專案路徑前先讀。
+---
+
+# agent 工作區配置
+
+本 repo 就是工作區：Claude Code 在這裡啟動，以 `--add-dir ../<project>` 加入同層的目標專案。**工作區不含程式碼**，只放角色定義、skills、票的中間文件、參考文件與審查紀錄；程式碼永遠在 `../<project>/`。
+
+```
+<工作區上層目錄>/
+├── agent-workflow/                 # 本工作區（git repo，Claude Code 在這裡啟動）
+│   ├── CLAUDE.md                   # 總說明：啟動方式、先讀哪些 skill、規則摘要
+│   ├── README.md                   # 給人看的安裝與協作說明
+│   ├── .claude/
+│   │   ├── agents/                 # SASD 多 agent 流程的角色定義
+│   │   │   ├── orchestrator.md     # 總指揮：定範圍、委派、守 gate、維護 docs/tasks
+│   │   │   ├── requirement-analyst.md   # Phase 1 需求
+│   │   │   ├── sasd-analyst.md          # Phase 2 結構化分析
+│   │   │   ├── system-architect.md      # Phase 3 設計 / ADR
+│   │   │   ├── developer.md             # Phase 4 實作（TDD）
+│   │   │   ├── qa-engineer.md           # Phase 5 驗證
+│   │   │   └── code-reviewer.md         # Phase 5 審查（唯讀）
+│   │   ├── skills/
+│   │   │   ├── agent-workspace/        # 本檔
+│   │   │   ├── project-catalog/        # 各專案簡介、指令、規範檔、彼此關係
+│   │   │   ├── jira-ticket-workflow/   # 票號 + 需求 → orchestrator 規劃、實作、驗證
+│   │   │   ├── git-commit-convention/  # Conventional Commits + 繁中描述 + 分支與遠端規則
+│   │   │   ├── pull-request-convention/ # PR 四段架構與審查紀錄格式
+│   │   │   └── requesting-code-review/  # 派出唯讀審查 subagent 的方式與 prompt 範本
+│   │   └── workflows/
+│   │       └── sasd-ticket.js          # 把 orchestrator 流程寫成 Workflow，/workflows 可追蹤各 agent 進度
+│   ├── docs/
+│   │   ├── requirements/<slug>/requirements.md
+│   │   ├── sasd/<slug>/analysis.md、traceability.md
+│   │   ├── architecture/<slug>/design.md、decisions/ADR-NNNN-*.md
+│   │   ├── tasks/<slug>/tasks.md
+│   │   ├── pr-review/              # 進行中 PR 的資深自我審查紀錄 PR-<n>-<票號>-<主題>.md
+│   │   ├── reference/              # 人維護的參考文件（SA、架構、QA 清單等），agent 只讀
+│   │   ├── archive/                # 已被取代的舊文件與已處理完的 PR 審查紀錄（archive/pr-review/），開發時不讀
+│   │   └── tool/                   # 人工操作手冊（console 查詢等），開發時不讀
+├── <project-a>/                    # 目標專案 A（清單與技術棧見 project-catalog）
+├── <project-b>/                    # 目標專案 B
+└── <project-c>/                    # 目標專案 C
+```
+
+## 工作區是 git repo：什麼要 commit
+
+- **要**：`.claude/`（`project-catalog/SKILL.md` 除外）、`CLAUDE.md`、`README.md`、各 `docs/*` 的 README（含 `docs/pr-review`、`docs/archive/pr-review`）。只有流程本身被版本控制。
+- **不要**（已在 `.gitignore`）：票的流程文件 `docs/{requirements,sasd,architecture,tasks}/*`、`docs/pr-review/*`、`docs/reference/*`、`docs/archive/*`、`docs/tool/*`、真實的 `.claude/skills/project-catalog/SKILL.md`（含機器路徑）、`.claude/settings.local.json`、`.DS_Store`、密鑰、目標專案的程式碼。這些是本地開發文件，留在各自的 clone。
+- 工作區的 commit 由使用者決定時機；agent 在流程中不 commit 工作區，除非使用者要求。commit 訊息同樣依 `git-commit-convention`（type 常為 `docs`）。
+
+## 兩種執行方式
+
+- **Workflow（建議）**：`.claude/workflows/sasd-ticket.js`，確定性的 phase 控制流，`/workflows` 即時顯示每個 agent；args 契約見腳本開頭與 `jira-ticket-workflow` skill。
+- **Agent 委派**：直接啟動 `orchestrator` agent，由它逐階段委派；沒有即時畫面，只能看 `docs/tasks/<slug>/tasks.md` 的 gate 表。
+
+兩者共用同一組 `.claude/agents/*.md` 角色定義與 `docs/` 落點。
+
+## 執行限制（所有 agent 共用）
+
+- **瀏覽器測試一律 silence mode**：前端專案的 vitest / playwright browser project必須以 `--run --browser.headless` 執行，不得用 watch 模式、不得讓它開出瀏覽器視窗；Playwright 腳本一律 `headless: true`。runtime 驗證用 curl、socket.io-client 或 headless 瀏覽器，不開 headed 瀏覽器、不為了展示起 dev server。
+- **不動使用者的服務**：使用者已在跑的 port（各專案的本機位址見 `project-catalog`）與 docker 容器不得關閉、重啟或占用；自己要 runtime 實例一律另起 port（例如 backend 3001、mock 8001），任務結束前全部關閉並以 `lsof` 證明。
+- **前端不跑整套測試**：前端專案若其規範檔指示只跑觸及的檔案，就只跑觸及的檔案（例如 `yarn test:jsdom <file>` / `yarn test:browser <file>`）。
+
+## 文件落點（所有 agent 共用）
+
+路徑一律**相對於工作區根目錄**。
+
+| 階段 | 負責 agent | 產出位置 |
+|---|---|---|
+| 需求 | requirement-analyst | `docs/requirements/<slug>/requirements.md` |
+| 結構化分析 | sasd-analyst | `docs/sasd/<slug>/analysis.md`、`docs/sasd/<slug>/traceability.md` |
+| 設計 | system-architect | `docs/architecture/<slug>/design.md`、`docs/architecture/decisions/ADR-NNNN-*.md` |
+| 任務 | orchestrator | `docs/tasks/<slug>/tasks.md` |
+| 實作 | developer | 目標專案的程式碼與測試；更新 `docs/tasks/<slug>/tasks.md` |
+| 驗證 | qa-engineer | 寫回 `docs/sasd/<slug>/traceability.md` |
+| 審查 | code-reviewer | 由 orchestrator 寫進 `docs/tasks/<slug>/tasks.md` 的「審查紀錄」 |
+
+每個子目錄都有 `README.md` 放範本與 ID 規則，產出前先讀對應的 README。
+
+### `docs/reference/` 只讀
+
+`docs/reference/` 存放人維護的參考文件：SA 文件、架構文件、QA 測試項目、修正項目評估、連線架構等，是團隊閱讀與分享用的正式文件。任何 agent 只能讀、不能新增、修改或搬移檔案；流程產出一律落在上表的位置。**只有使用者明確說「寫到 docs/reference」時**才在那裡新增或修改，且要遵守 `docs/reference/README.md` 的命名與索引規則。覺得需要補參考文件時回報使用者，不代寫。
+
+### `docs/archive/` 與 `docs/tool/` 不讀入 context
+
+這兩個目錄在開發任務（規劃、實作、驗證、審查）時**一律不讀**，也不要拿來當參考文件來源或在流程文件裡引用：
+
+- `docs/archive/`：已被合併或取代的舊版文件，以及已處理完（合併或關閉）的 PR 審查紀錄（`docs/archive/pr-review/`），只為保留歷史。封存步驟見 `docs/archive/README.md`，只在使用者要求時執行。
+- `docs/tool/`：給人看的操作手冊（console 查詢、資料修補步驟等），不是需求或設計依據。
+
+只有使用者明確指名某個檔案時才開啟。
+
+## Slug 規則
+
+- kebab-case 英文；有票號則前綴小寫票號：`abc-123-feature-name`、`xyz-456-another-feature`。
+- 同一個 slug 貫穿 `requirements`、`sasd`、`architecture`、`tasks` 四個目錄。
+- 一張票跨多個專案時仍用**同一個 slug、同一組文件**，在 `tasks.md`、`design.md` 內以「專案」欄位區分改動落在哪個 repo。
+- 開始前先檢查 `docs/*/<slug>/` 是否已存在，存在就接續，不重做已完成的階段。
+
+## 目標專案的路徑寫法
+
+- 文件裡引用專案檔案時寫 `../<project>/<path>`，例如 `../<project-a>/app/controllers/admin/oauth_controller.rb`。
+- 子 agent 跑指令時用 `cd <工作區上層目錄>/<project> && <cmd>`，或直接用絕對路徑；每次 Bash 呼叫的 cwd 不保證延續。
+- 工作區與目標專案是不同的 git repo，**`isolation: worktree` 不適用**（只會切工作區本身）；要平行派多個 developer 時，改以「互不重疊的檔案清單」分工。
+- 各專案自己的規範檔（`CLAUDE.md`、`AGENTS.md`、`.claude/rules/`、`docs/`）位置見 `project-catalog` skill；改該專案前必讀。
+
+## 文件內的程式碼連結規範
+
+任何寫進 `docs/` 的文件（含 `docs/reference/` 參考文件與 requirements / sasd / architecture / tasks 流程文件），只要提到程式中的類別、方法、常數、端點或設定檔，**一律用 Markdown 連結指向該檔案與行號**，讓讀者點一下就能跳到程式碼，不要只寫純文字的 `path:line`。
+
+- 格式：`` [`MessageCommentObserver`](../../../<project-a>/app/observers/message_comment_observer.rb#L4) ``。連結文字用反引號包住程式名稱，網址是**相對於該文件所在目錄**的路徑，結尾加 `#L<行號>`；整個檔案就不加行號。
+- 相對路徑基準：`docs/reference/<file>.md` 與 `docs/<kind>/<slug>/<file>.md` 都在工作區 `docs/` 下兩層，所以指到同層專案一律是 `../../../<project>/<path>`；`docs/architecture/decisions/` 也是兩層，用同樣的前綴。
+- 行號必須在寫文件當下用 `grep -n` 重新核對，不得沿用記憶或舊文件；文件開頭註明行號依據的 repo 分支與日期，並提醒讀者分支變動後以檔案內搜尋為主。
+- 流程圖（Mermaid）節點不能放連結，改在圖下方附一張「步驟 → 程式」對照表，表內每個程式名稱都是連結。
+- 檔案索引表的路徑欄也用連結，指到整個檔案。
+- 寫完後檢查每個連結目標都存在，例如在文件目錄執行：
+  ```bash
+  grep -oE '\]\((\.\./){3}[^)#]+' <file>.md | sed 's/^](//' | sort -u | while read p; do [ -e "$p" ] || echo "MISSING $p"; done
+  ```
+- 連結只指向本機 checkout；若讀者要在 GitHub 上看，再另外附 `https://github.com/<org>/<repo>/blob/<branch>/<path>#L<n>`，但那是補充，不取代本機連結。
