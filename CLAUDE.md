@@ -1,0 +1,33 @@
+# agent-workflow — 跨專案開發工作區
+
+這個 repo 不是程式專案，而是放**跨專案共用的 agent 定義、skills、開發任務中間文件與參考文件**的工作區。程式碼都在同層的目標專案（`../<project-a>`、`../<project-b>`、…，清單見 `project-catalog`）。
+
+## 啟動方式
+
+在本資料夾啟動 Claude Code，並把要改的專案加進可存取目錄，`.claude/agents` 與 `.claude/skills` 才會被載入：
+
+```bash
+cd <工作區根目錄>   # 本 repo
+claude --add-dir ../<project-a> --add-dir ../<project-b>   # 專案清單見 project-catalog
+```
+
+## 先讀哪些 skill
+
+| 想知道 | 讀 |
+|---|---|
+| 本資料夾的配置、文件落點、slug 與路徑規則 | `agent-workspace` skill |
+| 各專案簡介、技術棧、指令、規範檔位置、彼此關係 | `project-catalog` skill |
+| 指定 JIRA 票號 + 需求 → 規劃、實作、驗證的流程 | `jira-ticket-workflow` skill |
+| commit 訊息格式 | `git-commit-convention` skill |
+| 建立或改寫 PR 的固定架構、資深審查文件落點 | `pull-request-convention` skill |
+| 任務完成後派出唯讀審查 subagent | `requesting-code-review` skill |
+| 用 `/workflows` 追蹤整個流程 | `.claude/workflows/sasd-ticket.js`（呼叫方式見 `jira-ticket-workflow`） |
+
+## 規則摘要
+
+- 文件產出一律寫到 `docs/requirements`、`docs/sasd`、`docs/architecture`、`docs/tasks`；`docs/reference/` 只讀（使用者明確指示時才寫）；`docs/archive/` 與 `docs/tool/` 開發時不讀入 context，封存只在使用者要求時依 `docs/archive/README.md` 操作。
+- 程式碼改動只落在目標專案；改之前先讀該專案自己的 `CLAUDE.md`／`AGENTS.md`／規範檔（見 `project-catalog`）。
+- 不自行 commit、不碰 production / staging、不跑破壞性 migration。
+- **嚴禁把 `staging` 合併進任何其他分支**；功能分支需要別票的改動時，合併那張票的功能分支。
+- **絕不把 `origin/main` 當 push 目標**（`git push origin main`、`<branch>:main`、force push 都禁止），`main` 只經 PR 更新；新分支的 upstream 必須是同名遠端分支（`git push -u origin <同名分支>`，建議各 repo 設 `push.default current` 與 `push.autoSetupRemote true`）。見 `git-commit-convention`。
+- 與使用者溝通用繁體中文；程式識別字保留英文。
