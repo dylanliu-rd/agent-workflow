@@ -119,6 +119,44 @@ agent-workflow/                      # 本工作區（git repo）
 
 ## 3. 用 workflow 協作開發
 
+### 3.0 全貌
+
+一張票從開工到收尾經過七個步驟；每個步驟結束時由人或 agent 守一道 gate。綠色是人的決定，灰色是 agent 的自動驗證。
+
+```mermaid
+flowchart LR
+  classDef human fill:#d9f2d9,stroke:#2e7d32,color:#000
+  classDef agent fill:#eeeeee,stroke:#616161,color:#000
+  classDef doc fill:#fff8e1,stroke:#f9a825,color:#000
+
+  S0["0 開工準備<br/>feat/&lt;ticket&gt;/&lt;topic&gt; + worktree"]
+  G0{"人：範圍、專案、分工"}:::human
+  S1["1 SA 系統分析"]
+  D1[("docs/sasd/&lt;slug&gt;/SA.md")]:::doc
+  G1{"人：簽核方案與決策 D-xxx"}:::human
+  S2["2 開發 + SD<br/>（sasd-ticket workflow）"]
+  D2[("程式碼、spec<br/>docs/architecture/&lt;slug&gt;/SD.md")]:::doc
+  G2a{"agent：build / lint / test 全綠"}:::agent
+  G2b{"人：依 SD 人工檢查 → tasks.md"}:::human
+  S25["2.5 分支切分（有分工時）<br/>-backend / -frontend"]
+  G25{"agent：後端分支單獨全綠"}:::agent
+  S3["3 測試機<br/>merge 進 staging"]
+  G3{"人：實測通過、push staging"}:::human
+  S4["4 本地預審<br/>七類逐項"]
+  D4[("docs/pr-review/PR-&lt;n&gt;-….md")]:::doc
+  G4{"人：決定哪些不處理"}:::human
+  S5["5 正式 PR<br/>四段式本文 + QA 清單"]
+  D5[("PR、docs/tasks/&lt;slug&gt;/qa.md")]:::doc
+  G5{"人：push、開 PR"}:::human
+  S6["6 收尾<br/>追蹤項目、記憶、封存"]
+
+  S0 --> G0 --> S1 --> D1 --> G1 --> S2 --> D2 --> G2a --> G2b --> S25 --> G25 --> S3 --> G3 --> S4 --> D4 --> G4 --> S5 --> D5 --> G5 --> S6
+  G2b -. 檢查不過：回到 workflow 修正 .-> S2
+  G4 -. 要修的項目 .-> S4
+```
+
+文件之間單向引用：SA → SD → PR 本文 / QA 清單 / 審查紀錄。下游只連結上游，不重寫；上游改了，下游跟著改。
+
 ### 3.1 一張票的七個步驟
 
 | 步驟 | 做什麼 | 產出 | Gate |
@@ -135,6 +173,33 @@ agent-workflow/                      # 本工作區（git repo）
 每一步的結束條件都要可執行：不是「做完了」，而是「這些指令綠了、這份清單每項都有狀態」。
 
 ### 3.2 Workflow 指令
+
+`sasd-ticket.js` 把步驟 2 的「開發」寫成確定性的 phase 控制流，每個 phase 啟動對應角色、檢查 gate；`/workflows` 可以即時看到每個 agent 在做什麼。
+
+```mermaid
+flowchart TD
+  classDef role fill:#e3f2fd,stroke:#1565c0,color:#000
+  classDef stop fill:#ffebee,stroke:#c62828,color:#000
+  classDef doc fill:#fff8e1,stroke:#f9a825,color:#000
+
+  A["Phase 0 定範圍<br/>orchestrator"]:::role --> A1[("tasks.md：專案、規模、已確認事實")]:::doc
+  A1 --> B["Phase 1 需求<br/>requirement-analyst"]:::role --> B1[("requirements.md")]:::doc
+  B1 --> C["Phase 2 分析<br/>sasd-analyst"]:::role --> C1[("analysis.md、traceability.md")]:::doc
+  C1 --> D["Phase 3 設計<br/>system-architect"]:::role --> D1[("design.md、ADR")]:::doc
+  D1 --> HR{"high-risk？"}
+  HR -- 是且未核准 --> STOP1["停下，回傳 approvalItems<br/>人核准後帶 approved + decisions + resumeFromRunId 重跑"]:::stop
+  HR -- "否 / 已核准" --> E["Phase 4 實作<br/>orchestrator 拆任務 → developer 依依賴分波次（TDD）"]:::role
+  STOP1 -. Phase 0–3 命中快取 .-> E
+  E --> F["Phase 5 驗證與審查<br/>qa-engineer ∥ code-reviewer"]:::role
+  F --> FX{"blocking / major？"}
+  FX -- 有，且未超過 maxFixRounds --> E
+  FX -- 無 --> G{"args.commit？"}
+  G -- true --> H["Commit（絕不 push）"]
+  G -- false --> I["結束，回報五段"]
+  H --> I
+  STOP2["任一 gate 未過 / 任務 blocked / 回修輪數用盡：停下並在 reason 說明"]:::stop
+  F -.-> STOP2
+```
 
 在本 repo 根目錄啟動的 Claude Code 對話裡：
 
@@ -161,6 +226,29 @@ agent-workflow/                      # 本工作區（git repo）
 agent 每次回報固定五段：票號與階段、已產出文件、程式改動與測試證據、待使用者決定、下一步。
 
 ### 3.4 PR 與 code review
+
+```mermaid
+flowchart LR
+  classDef role fill:#e3f2fd,stroke:#1565c0,color:#000
+  classDef doc fill:#fff8e1,stroke:#f9a825,color:#000
+  classDef human fill:#d9f2d9,stroke:#2e7d32,color:#000
+
+  subgraph L1["① 流程內：Phase 5"]
+    CR["code-reviewer agent<br/>唯讀審 diff，五軸"]:::role --> F1["findings<br/>blocking / major / minor"]
+    F1 -- "blocking / major" --> DEV["developer 修 → qa 重驗"]:::role
+    F1 --> T[("tasks.md 審查紀錄")]:::doc
+  end
+  subgraph L2["② 任務之間：requesting-code-review"]
+    SUB["審查 subagent<br/>只拿 BASE..HEAD、描述、需求"]:::role --> F2["Critical / Important / Minor"]
+    F2 -- Critical 立即修、Important 修完才往下 --> NEXT["下一個任務"]
+  end
+  subgraph L3["③ 步驟 4 本地預審"]
+    PRE["七類逐項掃"]:::role --> PR1[("docs/pr-review/PR-&lt;n&gt;-….md<br/>總覽表 → 逐項 → 無問題")]:::doc
+    PR1 --> HD{"人：哪些不處理"}:::human --> FIX["修正 commit，同一檔標狀態 §B §C"]
+  end
+  L1 --> L2 --> L3 --> PRB["PR 本文四段<br/>目標 / 架構說明 / Reviewer 須知 / 驗證"]:::doc --> PUSH{"人：push、gh pr create"}:::human
+  PUSH --> MERGED["合併或關閉後<br/>審查紀錄 → docs/archive/pr-review/"]:::doc
+```
 
 **三層審查**
 
