@@ -1,0 +1,27 @@
+# 本機雜項
+.DS_Store
+.claude/settings.local.json
+
+# 本地開發文件：票的流程文件、參考文件、封存、操作手冊、PR 審查紀錄，一律不進 git（只保留各目錄的 README）
+docs/requirements/*
+docs/sasd/*
+docs/architecture/*
+docs/tasks/*
+docs/reference/*
+docs/archive/*
+!docs/archive/pr-review/
+docs/tool/*
+docs/pr-review/*
+docs/archive/pr-review/*
+!docs/requirements/README.md
+!docs/sasd/README.md
+!docs/architecture/README.md
+!docs/tasks/README.md
+!docs/reference/README.md
+!docs/archive/README.md
+!docs/tool/README.md
+!docs/pr-review/README.md
+!docs/archive/pr-review/README.md
+
+# 真實的專案目錄含機器路徑與公司專案，不進 git；範例在 SKILL.example.md
+.claude/skills/project-catalog/SKILL.md
