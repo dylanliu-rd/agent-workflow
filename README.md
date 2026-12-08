@@ -22,7 +22,7 @@ agent-workflow/                      # 本工作區（git repo）
 │   ├── architecture/<slug>/         # Phase 3 設計與 ADR（SD 也放這裡）
 │   ├── tasks/<slug>/                # 任務表、gate、驗證、審查紀錄、QA 清單
 │   ├── pr-review/                   # 進行中 PR 的資深自我審查紀錄 PR-<n>-<票號>-<主題>.md
-│   ├── reference/                   # 人維護的參考文件（SA、架構、QA 清單…），agent 只讀
+│   ├── reference/                   # 人維護的參考文件（SA、架構、QA 清單…）
 │   ├── archive/                     # 已被取代的舊文件；archive/pr-review/ 放已處理完的 PR 審查紀錄
 │   └── tool/                        # 人工操作手冊，開發時不讀
 ```
