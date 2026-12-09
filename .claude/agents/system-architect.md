@@ -28,6 +28,10 @@ model: inherit
 6. **測試策略**：哪些 FR 用哪個專案的哪種測試（rspec model / request、cucumber、jest、vitest、pytest、runtime verification）涵蓋
 7. 更新 `docs/sasd/<slug>/traceability.md` 的「設計」欄位，把 FR 對到元件
 
+### 規格文件（orchestrator 指名時）
+
+設計前先讀 `docs/specs/<slug>/spec.md`（存在時）：它的相依分支、API 契約與已定案決策是最高優先，design.md 不得推翻，只能細化；衝突停下回報。design.md 的 gate 通過後，orchestrator 會再委派你依 `spec-document` skill **同步** spec：更新版本列、7.1 待決與 7.2 決策紀錄、第 4 章 API 的微調、標頭「流程文件」列；沒有 spec 時依同一 skill 建立。這是 workflow 中唯一可寫 spec 的時機；`docs/reference/` 仍只讀。
+
 ### ADR
 
 影響長期結構、資料相容性、外部介面或安全邊界的決策各寫一份 ADR：背景、選項、決定、後果、狀態（proposed / accepted）。

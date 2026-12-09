@@ -27,16 +27,18 @@ description: 說明本工作區（agent-workflow repo）的配置：.claude/agen
 │   │   │   ├── jira-ticket-workflow/   # 票號 + 需求 → orchestrator 規劃、實作、驗證
 │   │   │   ├── git-commit-convention/  # Conventional Commits + 繁中描述 + 分支與遠端規則
 │   │   │   ├── pull-request-convention/ # PR 四段架構與審查紀錄格式
+│   │   │   ├── spec-document/          # 規格先行：接到需求先寫 docs/specs/<slug>/spec.md
 │   │   │   └── requesting-code-review/  # 派出唯讀審查 subagent 的方式與 prompt 範本
 │   │   └── workflows/
 │   │       └── sasd-ticket.js          # 把 orchestrator 流程寫成 Workflow，/workflows 可追蹤各 agent 進度
 │   ├── docs/
+│   │   ├── specs/<slug>/spec.md        # 規格文件（規格先行；workflow 的輸入；不進 git，之後由外掛套件發布到外部平台）
 │   │   ├── requirements/<slug>/requirements.md
 │   │   ├── sasd/<slug>/analysis.md、traceability.md
 │   │   ├── architecture/<slug>/design.md、decisions/ADR-NNNN-*.md
 │   │   ├── tasks/<slug>/tasks.md
 │   │   ├── pr-review/              # 進行中 PR 的資深自我審查紀錄 PR-<n>-<票號>-<主題>.md
-│   │   ├── reference/              # 人維護的參考文件（SA、架構、QA 清單等），agent 只讀
+│   │   ├── reference/              # 人維護的完工後參考文件（as-built 架構、QA 清單等），agent 只讀
 │   │   ├── archive/                # 已被取代的舊文件與已處理完的 PR 審查紀錄（archive/pr-review/），開發時不讀
 │   │   └── tool/                   # 人工操作手冊（console 查詢等），開發時不讀
 ├── <project-a>/                    # 目標專案 A（清單與技術棧見 project-catalog）
@@ -47,7 +49,7 @@ description: 說明本工作區（agent-workflow repo）的配置：.claude/agen
 ## 工作區是 git repo：什麼要 commit
 
 - **要**：`.claude/`（`project-catalog/SKILL.md` 除外）、`CLAUDE.md`、`README.md`、各 `docs/*` 的 README（含 `docs/pr-review`、`docs/archive/pr-review`）。只有流程本身被版本控制。
-- **不要**（已在 `.gitignore`）：票的流程文件 `docs/{requirements,sasd,architecture,tasks}/*`、`docs/pr-review/*`、`docs/reference/*`、`docs/archive/*`、`docs/tool/*`、真實的 `.claude/skills/project-catalog/SKILL.md`（含機器路徑）、`.claude/settings.local.json`、`.DS_Store`、密鑰、目標專案的程式碼。這些是本地開發文件，留在各自的 clone。
+- **不要**（已在 `.gitignore`）：規格與票的流程文件 `docs/{specs,requirements,sasd,architecture,tasks}/*`、`docs/pr-review/*`、`docs/reference/*`、`docs/archive/*`、`docs/tool/*`、真實的 `.claude/skills/project-catalog/SKILL.md`（含機器路徑）、`.claude/settings.local.json`、`.DS_Store`、密鑰、目標專案的程式碼。這些是本地開發文件，留在各自的 clone。
 - 工作區的 commit 由使用者決定時機；agent 在流程中不 commit 工作區，除非使用者要求。commit 訊息同樣依 `git-commit-convention`（type 常為 `docs`）。
 
 ## 兩種執行方式
@@ -69,6 +71,7 @@ description: 說明本工作區（agent-workflow repo）的配置：.claude/agen
 
 | 階段 | 負責 agent | 產出位置 |
 |---|---|---|
+| 規格（規格先行，workflow 之前） | 使用者 + `spec-document` skill；Phase 3 後 system-architect 同步 | `docs/specs/<slug>/spec.md` |
 | 需求 | requirement-analyst | `docs/requirements/<slug>/requirements.md` |
 | 結構化分析 | sasd-analyst | `docs/sasd/<slug>/analysis.md`、`docs/sasd/<slug>/traceability.md` |
 | 設計 | system-architect | `docs/architecture/<slug>/design.md`、`docs/architecture/decisions/ADR-NNNN-*.md` |
@@ -79,9 +82,13 @@ description: 說明本工作區（agent-workflow repo）的配置：.claude/agen
 
 每個子目錄都有 `README.md` 放範本與 ID 規則，產出前先讀對應的 README。
 
+### `docs/specs/` 是規格先行的輸入
+
+`docs/specs/<slug>/spec.md` 在接到需求時由使用者與 `spec-document` skill 一起寫，是盤點相依、方案、API 與待決的規格文件，approved 後才啟動 workflow。workflow 中所有 agent **只讀** spec、不得推翻其決策（衝突停下回報）；唯一可寫的時機是 Phase 3 gate 通過後，orchestrator 委派 system-architect 依 `spec-document` skill 同步待決／決策／API。沒有 spec 的票在 Phase 3 後依同一 skill 建立。
+
 ### `docs/reference/` 只讀
 
-`docs/reference/` 存放人維護的參考文件：SA 文件、架構文件、QA 測試項目、修正項目評估、連線架構等，是團隊閱讀與分享用的正式文件。任何 agent 只能讀、不能新增、修改或搬移檔案；流程產出一律落在上表的位置。**只有使用者明確說「寫到 docs/reference」時**才在那裡新增或修改，且要遵守 `docs/reference/README.md` 的命名與索引規則。覺得需要補參考文件時回報使用者，不代寫。
+`docs/reference/` 存放人維護的**完工後**參考文件：as-built 架構文件、QA 測試項目、修正項目評估、連線架構等。任何 agent 只能讀、不能新增、修改或搬移檔案；流程產出一律落在上表的位置。只有使用者明確說「寫到 docs/reference」時才在這裡新增或修改，且要遵守 `docs/reference/README.md` 的命名與索引規則。覺得需要補參考文件時回報使用者，不代寫。
 
 ### `docs/archive/` 與 `docs/tool/` 不讀入 context
 
@@ -108,10 +115,10 @@ description: 說明本工作區（agent-workflow repo）的配置：.claude/agen
 
 ## 文件內的程式碼連結規範
 
-任何寫進 `docs/` 的文件（含 `docs/reference/` 參考文件與 requirements / sasd / architecture / tasks 流程文件），只要提到程式中的類別、方法、常數、端點或設定檔，**一律用 Markdown 連結指向該檔案與行號**，讓讀者點一下就能跳到程式碼，不要只寫純文字的 `path:line`。
+任何寫進 `docs/` 的文件（含 `docs/specs/` 規格、`docs/reference/` 參考文件與 requirements / sasd / architecture / tasks 流程文件），只要提到程式中的類別、方法、常數、端點或設定檔，**一律用 Markdown 連結指向該檔案與行號**，讓讀者點一下就能跳到程式碼，不要只寫純文字的 `path:line`。
 
 - 格式：`` [`MessageCommentObserver`](../../../<project-a>/app/observers/message_comment_observer.rb#L4) ``。連結文字用反引號包住程式名稱，網址是**相對於該文件所在目錄**的路徑，結尾加 `#L<行號>`；整個檔案就不加行號。
-- 相對路徑基準：`docs/reference/<file>.md` 與 `docs/<kind>/<slug>/<file>.md` 都在工作區 `docs/` 下兩層，所以指到同層專案一律是 `../../../<project>/<path>`；`docs/architecture/decisions/` 也是兩層，用同樣的前綴。
+- 相對路徑基準：`docs/reference/<file>.md` 與 `docs/architecture/decisions/<file>.md` 在工作區 `docs/` 下兩層，指到同層專案用 **三層** `../../../<project>/<path>`；`docs/<kind>/<slug>/<file>.md`（specs / requirements / sasd / architecture / tasks）在三層，要用 **四層** `../../../../<project>/<path>`。寫完一律跑下方的連結檢查，`MISSING` 就是層數錯了。
 - 行號必須在寫文件當下用 `grep -n` 重新核對，不得沿用記憶或舊文件；文件開頭註明行號依據的 repo 分支與日期，並提醒讀者分支變動後以檔案內搜尋為主。
 - 流程圖（Mermaid）節點不能放連結，改在圖下方附一張「步驟 → 程式」對照表，表內每個程式名稱都是連結。
 - 檔案索引表的路徑欄也用連結，指到整個檔案。

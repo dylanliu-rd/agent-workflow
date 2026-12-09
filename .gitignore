@@ -3,6 +3,7 @@
 .claude/settings.local.json
 
 # 本地開發文件：票的流程文件、參考文件、封存、操作手冊、PR 審查紀錄，一律不進 git（只保留各目錄的 README）
+docs/specs/*
 docs/requirements/*
 docs/sasd/*
 docs/architecture/*
@@ -13,6 +14,7 @@ docs/archive/*
 docs/tool/*
 docs/pr-review/*
 docs/archive/pr-review/*
+!docs/specs/README.md
 !docs/requirements/README.md
 !docs/sasd/README.md
 !docs/architecture/README.md

@@ -26,8 +26,9 @@ description: 使用者給 JIRA 票號（例如 abc-123、ABC-123、XYZ-456）加
 
 ## 2. 檢查既有進度
 
-1. `ls docs/*/<slug>/`：存在就接續，不重做已完成階段。
-2. `git -C ../<project> branch --show-current` 與 `git status --short`：確認目前分支、是否有未提交改動，寫進 Phase 0 的「已確認事實」。
+1. **先看 `docs/specs/<slug>/spec.md`**（規格先行）：存在就以它為需求與契約來源，確認版本列為 approved、7.1 待決已清空；未定案先請使用者定案，不啟動 workflow。不存在且規模不是 small，先依 `spec-document` skill 與使用者一起寫 spec。
+2. `ls docs/*/<slug>/`：存在就接續，不重做已完成階段。
+3. `git -C ../<project> branch --show-current` 與 `git status --short`：確認目前分支、是否有未提交改動，寫進 Phase 0 的「已確認事實」。
 
 ## 3. 執行方式 A（建議）：以 Workflow 跑 `sasd-ticket`，用 `/workflows` 追蹤
 
@@ -44,6 +45,7 @@ Workflow({
     requirement: "<使用者原始需求逐字>",       // 必填
     date: "2026-11-19",                      // 必填（腳本內不能取日期）
     slug: "abc-123-xxx",                     // 選填，未給由 Phase 0 決定
+    spec: "<工作區絕對路徑>/docs/specs/abc-123-xxx/spec.md",  // 選填，規格先行時必填：agent 只讀、不得推翻其決策
     projects: ["<工作區上層目錄>/<project-b>"],  // 選填
     facts: ["<project-b> 目前分支 feat/abc-123/feature-name，工作樹乾淨"],
     excluded: ["<project-a> 既有端點不得更動"],
@@ -57,7 +59,7 @@ Workflow({
 })
 ```
 
-- 腳本會在 high-risk 的 Phase 3 之後停下並回傳 `approvalItems`。把結果整理給使用者；使用者決定後，以同一組 args 加上 `approved: true`、`decisions: "<逐字>"`、需要時 `commit: true`，並帶 `resumeFromRunId` 重跑，Phase 0–3 會直接命中快取（這些階段的 prompt 刻意不含 decisions）。
+- Phase 3 gate 通過後腳本會再跑一步「規格同步」（system-architect 依 `spec-document` skill 同步或建立 `docs/specs/<slug>/spec.md`），結果在 `result.phases.specSync`。腳本會在 high-risk 的 Phase 3 之後停下並回傳 `approvalItems`。把結果整理給使用者；使用者決定後，以同一組 args 加上 `approved: true`、`decisions: "<逐字>"`、需要時 `commit: true`，並帶 `resumeFromRunId` 重跑，Phase 0–3 會直接命中快取（這些階段的 prompt 刻意不含 decisions）。
 - Phase 1–3 任一 gate 未過、Phase 4 任務 blocked、Phase 5 回修輪數用盡，腳本都會停下並在 `reason` 說明，不會硬推進。
 - 回傳物件含每個階段的結構化結果；仍依本檔第 5 節的格式回報使用者。
 
@@ -75,6 +77,7 @@ slug：abc-123-feature-name
 > …
 已確認事實：目前分支、既有文件路徑、已知受影響檔案
 已排除的事：例如「既有 API 不得更動」
+規格文件：docs/specs/<slug>/spec.md（只讀、不得推翻其決策；Phase 3 後由 system-architect 依 spec-document skill 同步）
 限制：文件只寫工作區的 docs/*；docs/reference 只讀；不 commit；不碰 production / staging
 ```
 
@@ -90,7 +93,7 @@ orchestrator 會依 `.claude/agents/orchestrator.md` 走：Phase 0 定範圍與�
 ## 5. 回報格式（每次回到使用者）
 
 1. **票號與 slug**、目前階段與 gate 狀態
-2. **已產出文件**（`docs/...` 路徑）
+2. **已產出文件**（`docs/...` 路徑；Phase 3 之後必含 `docs/specs/<slug>/spec.md` 的版本與狀態）
 3. **程式改動**（`../<project>/...` 檔案清單）與測試證據（指令 + 結果）
 4. **待使用者決定**（只列真的需要人決定的）
 5. **下一步**
@@ -100,5 +103,5 @@ orchestrator 會依 `.claude/agents/orchestrator.md` 走：Phase 0 定範圍與�
 - 不自動建分支、不自動 commit、不 push、不開 PR，除非使用者明說。要 commit 時遵守 `git-commit-convention`。
 - **絕不以 `origin/main` 為 push 目標**（含 `<branch>:main` refspec 與任何 force push）；`main` 只能經 PR 更新。
 - 建立新分支時 upstream 必須是同名遠端分支：`git push -u origin <同名分支>`（或各 repo 設 `push.default current` + `push.autoSetupRemote true`）。規則全文見 `git-commit-convention` 的「Branch & Remote Rules」。
-- 不在 `docs/reference/` 寫東西。
+- 不在 `docs/reference/` 寫東西。`docs/specs/<slug>/spec.md` 只在 Phase 3 後由 system-architect 依 `spec-document` skill 同步，其他 agent 只讀。
 - 不發明票內容、利害關係人、效能目標；沒依據的列為假設或開放問題。

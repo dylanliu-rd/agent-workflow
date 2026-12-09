@@ -20,12 +20,13 @@ claude --add-dir ../<project-a> --add-dir ../<project-b>   # 專案清單見 pro
 | 指定 JIRA 票號 + 需求 → 規劃、實作、驗證的流程 | `jira-ticket-workflow` skill |
 | commit 訊息格式 | `git-commit-convention` skill |
 | 建立或改寫 PR 的固定架構、資深審查文件落點 | `pull-request-convention` skill |
+| **規格先行**：接到需求先寫 `docs/specs/<slug>/spec.md`（盤點相依、方案、API、待決），approved 後才啟動 workflow | `spec-document` skill |
 | 任務完成後派出唯讀審查 subagent | `requesting-code-review` skill |
 | 用 `/workflows` 追蹤整個流程 | `.claude/workflows/sasd-ticket.js`（呼叫方式見 `jira-ticket-workflow`） |
 
 ## 規則摘要
 
-- 文件產出一律寫到 `docs/requirements`、`docs/sasd`、`docs/architecture`、`docs/tasks`；`docs/reference/` 只讀（使用者明確指示時才寫）；`docs/archive/` 與 `docs/tool/` 開發時不讀入 context，封存只在使用者要求時依 `docs/archive/README.md` 操作。
+- **規格先行**：接到需求先依 `spec-document` skill 產出 `docs/specs/<slug>/spec.md`，待決定案（approved）後才跑 workflow；workflow 中 agent 只讀 spec、不得推翻其決策，Phase 3 後由 system-architect 同步。流程文件一律寫到 `docs/requirements`、`docs/sasd`、`docs/architecture`、`docs/tasks`；`docs/reference/` 只放完工後文件且只讀（使用者明確指示時才寫）；`docs/archive/` 與 `docs/tool/` 開發時不讀入 context，封存只在使用者要求時依 `docs/archive/README.md` 操作。
 - 程式碼改動只落在目標專案；改之前先讀該專案自己的 `CLAUDE.md`／`AGENTS.md`／規範檔（見 `project-catalog`）。
 - 不自行 commit、不碰 production / staging、不跑破壞性 migration。
 - **嚴禁把 `staging` 合併進任何其他分支**；功能分支需要別票的改動時，合併那張票的功能分支。

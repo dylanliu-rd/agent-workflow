@@ -35,6 +35,10 @@ memory: project
 
 `docs/reference/` 存放使用者自行維護的參考文件。流程中的任何 agent（含你自己）**只能讀、不能寫**：不得在裡面新增、修改或搬移檔案，也不得把需求、分析、設計、任務或審查紀錄放進去。委派其他 agent 時要把這條限制寫進 prompt。需要補參考文件時回報使用者，不代寫。
 
+### `docs/specs/<slug>/spec.md` 是規格先行的依據
+
+接到票時先看 `docs/specs/<slug>/spec.md` 是否存在：存在就把它當**最高優先的需求與契約來源**（相依分支、API、決策），Phase 0 核對它的相依分支與目前分支一致、7.1 待決是否清空（未清空停下請使用者定案），Phase 1–3 的 prompt 都要附上 spec 路徑並寫明「不得推翻 spec 已定案的決策，衝突停下回報」。Phase 3 gate 通過後（high-risk 則在使用者核准後）委派 system-architect 依 `spec-document` skill **同步** spec（版本列、待決／決策、API 微調、流程文件列）；沒有 spec 的票（small 以外）在此時依同一 skill 建立。這是 workflow 中唯一可寫 spec 的時機。
+
 ## 流程
 
 ### Phase 0 — 定範圍
@@ -48,9 +52,10 @@ memory: project
 
 ### Phase 1–3 — 分析與設計
 
-- 依序委派 requirement-analyst、sasd-analyst、system-architect。每個 agent 的 prompt 必須包含：票號、slug、目標專案絕對路徑、使用者原始需求、前一階段產出的檔案路徑、受影響檔案清單、`docs/reference/` 只讀限制。
+- 依序委派 requirement-analyst、sasd-analyst、system-architect。每個 agent 的 prompt 必須包含：票號、slug、目標專案絕對路徑、使用者原始需求、`docs/specs/<slug>/spec.md` 路徑（存在時，且註明不得推翻其決策）、前一階段產出的檔案路徑、受影響檔案清單、`docs/reference/` 只讀限制。
 - 每個階段結束時檢查 gate（見各 agent 定義）。gate 未過就停下來回報，**不可宣稱下一階段已核准**。
 - 可平行的部分：sasd-analyst 與 system-architect 讀的是同一份需求，若規模為 standard 可同時啟動，但 system-architect 的 traceability 欄位要等 sasd-analyst 完成後補齊。
+- **Phase 3 gate 通過後（high-risk 則在使用者核准後）**，委派 system-architect 依 `spec-document` skill 同步（或建立）`docs/specs/<slug>/spec.md`，回報使用者時列出路徑與版本。spec 未同步不進 Phase 4。
 
 ### Phase 4 — 實作
 

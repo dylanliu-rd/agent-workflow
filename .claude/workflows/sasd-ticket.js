@@ -6,7 +6,7 @@ export const meta = {
     { title: 'Phase 0 定範圍', detail: 'orchestrator：定位專案、判規模、建 tasks.md' },
     { title: 'Phase 1 需求', detail: 'requirement-analyst → requirements.md' },
     { title: 'Phase 2 分析', detail: 'sasd-analyst → analysis.md、traceability.md' },
-    { title: 'Phase 3 設計', detail: 'system-architect → design.md、ADR；high-risk 停下待核准' },
+    { title: 'Phase 3 設計', detail: 'system-architect → design.md、ADR；再依 spec-document skill 同步 docs/specs/<slug>/spec.md；high-risk 停下待核准' },
     { title: 'Phase 4 實作', detail: 'orchestrator 拆任務 → developer 依依賴分波次（TDD）' },
     { title: 'Phase 5 驗證與審查', detail: 'qa-engineer ∥ code-reviewer；blocking / major 回修後重驗' },
     { title: 'Commit', detail: '全綠且 args.commit 為 true 才 commit；絕不 push' },
@@ -20,6 +20,7 @@ export const meta = {
 //   requirement  必填  使用者原始需求（逐字）
 //   date         必填  'YYYY-MM-DD'（script 內不能用 Date）
 //   slug         選填  未給則由 Phase 0 決定
+//   spec         選填  規格文件絕對路徑（docs/specs/<slug>/spec.md）；規格先行時必填，agent 只讀、不得推翻其決策
 //   projects     選填  目標專案絕對路徑陣列；未給則由 Phase 0 決定
 //   workdirs     選填  { 原始專案路徑: worktree 路徑 }；Phase 4 起（實作 / 驗證 / 審查 / commit）改在 worktree 執行，Phase 0–3 prompt 不變以命中快取
 //   facts        選填  已確認事實（字串陣列，例如目前分支）
@@ -49,6 +50,7 @@ const customAgents = !!(args && args.customAgents)
 const maxFixRounds = (args && args.maxFixRounds) || 2
 
 let slug = (args && args.slug) || ''
+const spec = (args && args.spec) || ''
 let projects = (args && args.projects) || []
 const facts = (args && args.facts) || []
 const excluded = (args && args.excluded) || []
@@ -72,7 +74,8 @@ function preamble(role) {
   return [
     `你要扮演 \`${role}\` agent。先完整讀取並嚴格遵守角色定義：${ROLE(role)}`,
     `再讀 skill：${WS}/.claude/skills/agent-workspace/SKILL.md、${WS}/.claude/skills/project-catalog/SKILL.md`,
-    `工作區：${WS}。文件只寫 docs/requirements、docs/sasd、docs/architecture、docs/tasks；docs/reference/ 只讀；文件內路徑相對於工作區根目錄，程式檔寫 ../<project>/<path>。`,
+    `工作區：${WS}。文件只寫 docs/requirements、docs/sasd、docs/architecture、docs/tasks；docs/specs/<slug>/spec.md 只讀（唯一例外：被明確指名依 spec-document skill 同步）；docs/reference/ 只讀；文件內路徑相對於工作區根目錄，程式檔寫 ../<project>/<path>。`,
+    spec ? `規格文件（規格先行，最高優先的需求與契約來源；不得推翻其已定案決策，衝突停下回報）：${spec}` : '',
     `票號：${ticket}`,
     `slug：${slug || '（由 Phase 0 決定）'}`,
     `今天日期：${date}`,
@@ -330,6 +333,29 @@ if (!small) {
     return result
   }
   log(`Phase 3 完成：${des.summary}`)
+
+  // Phase 3 gate 通過後、進入實作前：同步（或建立）規格文件 docs/specs/<slug>/spec.md（small 規模跳過）
+  if (scope.scale !== 'small') {
+    log(`${ticket}：規格文件同步`)
+    const specPath = spec || `${WS}/docs/specs/${slug}/spec.md`
+    const specSync = await run('system-architect', [
+      `## Phase 3 之後：規格文件同步`,
+      `先完整讀取 skill：${WS}/.claude/skills/spec-document/SKILL.md，並依它的七章結構與寫法規則執行。`,
+      `規格文件：${specPath}。${spec ? '它已存在：只同步版本列、7.1 待決 / 7.2 決策紀錄、第 4 章 API 的微調與標頭「流程文件」列；不得推翻其已定案決策，衝突回報。' : '它不存在：依 skill 建立第一版，並在 ' + WS + '/docs/specs/README.md 索引表加一列。'}`,
+      `來源：需求 ${D.requirements}；分析 ${D.analysis}；設計 ${D.design}。只從這三份整理，不得下新結論。`,
+      `程式連結用四層相對路徑 ../../../../<project>/<path>#L<n>，行號當下核對，寫完跑 skill 內的連結檢查，不得有 MISSING。`,
+      `${highRisk ? '設計仍待使用者核准：7.1 待決表要列出 approvalItems 的每一項。' : ''}`,
+      '回傳：files、gatePassed（連結檢查通過且索引已登記）、gateNotes、summary（路徑、版本與狀態）。',
+    ].join('\n'), { phase: 'Phase 3 設計', label: 'system-architect：規格同步', schema: GATE })
+    result.phases.specSync = specSync
+    if (!specSync || !specSync.gatePassed) {
+      result.stoppedAt = 'phase3'
+      result.reason = specSync ? `規格文件未同步：${specSync.gateNotes || specSync.summary}` : 'system-architect 沒有回傳規格同步結果'
+      log(result.reason)
+      return result
+    }
+    log(`規格文件同步完成：${specSync.summary}`)
+  }
 
   if (stopAfter === 'phase3') {
     result.stoppedAt = 'phase3'
