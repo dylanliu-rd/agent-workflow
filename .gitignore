@@ -27,3 +27,4 @@ docs/archive/pr-review/*
 
 # 真實的專案目錄含機器路徑與公司專案，不進 git；範例在 SKILL.example.md
 .claude/skills/project-catalog/SKILL.md
+.claude/agent-memory/

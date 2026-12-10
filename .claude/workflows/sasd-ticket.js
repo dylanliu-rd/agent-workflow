@@ -20,7 +20,7 @@ export const meta = {
 //   requirement  必填  使用者原始需求（逐字）
 //   date         必填  'YYYY-MM-DD'（script 內不能用 Date）
 //   slug         選填  未給則由 Phase 0 決定
-//   spec         選填  規格文件絕對路徑（docs/specs/<slug>/spec.md）；規格先行時必填，agent 只讀、不得推翻其決策
+//   spec         選填  規格文件絕對路徑（docs/specs/<slug>/spec.md）；規格先行時必填，agent 只讀、不得推翻其決策；標頭「生效變更」列的 changes/CR-NNN-*.md 優先於正文
 //   projects     選填  目標專案絕對路徑陣列；未給則由 Phase 0 決定
 //   workdirs     選填  { 原始專案路徑: worktree 路徑 }；Phase 4 起（實作 / 驗證 / 審查 / commit）改在 worktree 執行，Phase 0–3 prompt 不變以命中快取
 //   facts        選填  已確認事實（字串陣列，例如目前分支）
@@ -75,7 +75,7 @@ function preamble(role) {
     `你要扮演 \`${role}\` agent。先完整讀取並嚴格遵守角色定義：${ROLE(role)}`,
     `再讀 skill：${WS}/.claude/skills/agent-workspace/SKILL.md、${WS}/.claude/skills/project-catalog/SKILL.md`,
     `工作區：${WS}。文件只寫 docs/requirements、docs/sasd、docs/architecture、docs/tasks；docs/specs/<slug>/spec.md 只讀（唯一例外：被明確指名依 spec-document skill 同步）；docs/reference/ 只讀；文件內路徑相對於工作區根目錄，程式檔寫 ../<project>/<path>。`,
-    spec ? `規格文件（規格先行，最高優先的需求與契約來源；不得推翻其已定案決策，衝突停下回報）：${spec}` : '',
+    spec ? `規格文件（規格先行，最高優先的需求與契約來源；不得推翻其已定案決策，衝突停下回報）：${spec}。標頭「生效變更」列若登記了 changes/CR-NNN-*.md，必須一併讀取且 CR 優先於正文（同一章節以 CR 的「變更後」為準；多個 CR 以編號大者為準）；狀態仍為「提案」的 CR 不是契約。需要調整 spec 時不得自行修改，停下回報由使用者開 CR。` : '',
     `票號：${ticket}`,
     `slug：${slug || '（由 Phase 0 決定）'}`,
     `今天日期：${date}`,
@@ -341,7 +341,7 @@ if (!small) {
     const specSync = await run('system-architect', [
       `## Phase 3 之後：規格文件同步`,
       `先完整讀取 skill：${WS}/.claude/skills/spec-document/SKILL.md，並依它的七章結構與寫法規則執行。`,
-      `規格文件：${specPath}。${spec ? '它已存在：只同步版本列、7.1 待決 / 7.2 決策紀錄、第 4 章 API 的微調與標頭「流程文件」列；不得推翻其已定案決策，衝突回報。' : '它不存在：依 skill 建立第一版，並在 ' + WS + '/docs/specs/README.md 索引表加一列。'}`,
+      `規格文件：${specPath}。${spec ? '它已存在：只同步版本列、7.1 待決 / 7.2 決策紀錄、第 4 章 API 的微調與標頭「流程文件」列；標頭「生效變更」列若有 approved 的 CR，依 skill §2.3 彙整（正文寫最終狀態、7.2 加列、CR 狀態改已併入、清空生效變更列、cp 出 spec.v<N+1>.md 快照）；不得推翻其已定案決策，衝突回報。' : '它不存在：依 skill 建立第一版，並在 ' + WS + '/docs/specs/README.md 索引表加一列。'}`,
       `來源：需求 ${D.requirements}；分析 ${D.analysis}；設計 ${D.design}。只從這三份整理，不得下新結論。`,
       `程式連結用四層相對路徑 ../../../../<project>/<path>#L<n>，行號當下核對，寫完跑 skill 內的連結檢查，不得有 MISSING。`,
       `${highRisk ? '設計仍待使用者核准：7.1 待決表要列出 approvalItems 的每一項。' : ''}`,

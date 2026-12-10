@@ -12,8 +12,9 @@ description: 規格先行的規格文件（docs/specs/<slug>/spec.md）。接到
 | 時機 | 動作 | 誰 |
 |---|---|---|
 | 接到需求 | 建立第一版：盤點目標專案、相依分支、既有同類實作、方案、API、待決 Q-n；版本標「規劃階段，尚未實作」 | 使用者 + 本 skill（agent 做盤點與草稿，使用者下決策） |
-| 需求變更、待決定案 | 更新同一份：改版本列、待決表、決策紀錄；design.md 若已存在要同步 | 同上 |
-| 待決全部定案 | 版本列標 approved；此時才啟動 workflow。對外發布由外掛套件把 `docs/specs` 同步到外部平台（待實作），程式連結屆時改 GitHub blob | 使用者 |
+| 待決定案（approved 前） | 更新同一份：改版本列、待決表、決策紀錄 | 同上 |
+| 需求變更（approved 後） | **不改 `spec.md` 正文**：在 `changes/CR-NNN-<topic>.md` 寫變更請求，定案後在 `spec.md` 標頭「生效變更」列登記；之後依 §2.3 彙整回 `spec.md`（見 §2、§5） | 使用者 + 本 skill |
+| 待決全部定案 | 版本列標 approved，並 `cp spec.md spec.v<N>.md` 凍結快照；此時才啟動 workflow。對外發布由外掛套件把 `docs/specs` 同步到外部平台（待實作），程式連結屆時改 GitHub blob | 使用者 |
 | workflow Phase 3 gate 通過後 | system-architect 依本 skill **同步** spec（待決、決策、API 契約若設計階段有微調）；不得推翻 spec 已定案的決策，有衝突回報使用者 | system-architect（orchestrator 委派） |
 | 實作完成、驗證全綠 | 版本列標 as-built，連到 `docs/reference` 的架構文件與 QA 清單 | system-architect |
 
@@ -21,8 +22,71 @@ small 規模（單檔修正、無 schema、無 API）可不寫 spec，直接走 
 
 ## 2. 落點、命名、標頭
 
-- 路徑：`docs/specs/<slug>/spec.md`，slug 與 requirements / sasd / architecture / tasks 同名（`agent-workspace` 的 slug 規則）；一票一份，合併處理的卡片在標頭註明。
-- 寫完在 `docs/specs/README.md` 索引表加一列。
+### 2.1 目錄規則
+
+```
+docs/specs/<slug>/
+├── spec.md                 # 現行版：workflow 讀這份；永遠是彙整後的完整規格
+├── spec.v1.md              # approved 當下 cp 出來的凍結快照，之後不動
+├── spec.v2.md              # 每次彙整後再凍結一份
+└── changes/
+    ├── CR-001-<kebab-topic>.md   # 變更請求（Change Request），只寫差異
+    └── CR-002-<kebab-topic>.md
+```
+
+- `spec.md`：slug 與 requirements / sasd / architecture / tasks 同名（`agent-workspace` 的 slug 規則）；一票一份，合併處理的卡片在標頭註明。workflow 與所有 agent 只認這個檔名。
+- `spec.v<N>.md`：N 對齊標頭「版本：第 N 版」。approved 時凍結第一份，之後每次彙整（§2.3）再凍結一份；快照建立後**不再修改**，與 `spec.md` 同層、不另開子目錄。
+- `changes/CR-NNN-<kebab-topic>.md`：編號在 slug 內從 001 流水，不跨票；主題用英文 kebab-case。CR 只寫差異、不重抄整份規格；檔案彙整後保留不刪，當稽核軌跡。
+- CR 新開的待決沿用 `spec.md` 的 Q-n 編號**往下接**（例如 spec 到 Q-5，CR 從 Q-6 起），不重編，design.md 與 traceability 才對得上。
+- 寫完在 `docs/specs/README.md` 索引表加一列（或更新「最後更新」）。
+
+### 2.2 CR 骨架
+
+```markdown
+# CR-001：<主題>
+
+- 票號：<票號>；來源：<PM 於 YYYY-MM-DD JIRA 留言 / 開發中發現 / 串接方回饋>
+- 基準：spec.md 第 N 版（YYYY-MM-DD）
+- 狀態：提案 → approved（YYYY-MM-DD）→ 已併入第 N+1 版
+- 影響章節：§3.3 b、§4.2、§5
+- 取代：（若推翻先前 CR 或 7.2 某條決策，在此指名；無則寫「無」）
+
+## 1. 變更原因
+
+## 2. 變更內容
+| 章節 | 原規格 | 變更後 |
+|---|---|---|
+
+## 3. 影響
+（API 契約、相依分支、上線順序、已實作的程式與 design.md 段落）
+
+## 4. 待決／決策
+（Q-n 接續 spec 編號；定案的直接寫日期與來源）
+```
+
+CR 狀態流程：
+
+1. 建立 CR，狀態「提案」。
+2. 定案後狀態改 approved，並在 `spec.md` 標頭「生效變更」列登記 `CR-001（未併入）`。這是 approved 到彙整之間**唯一**會動到 `spec.md` 的地方。
+3. 自登記起，CR 即為契約的一部分：agent 讀 spec 時必須連同標頭列的 CR 一起讀，**CR 優先於正文**（§5）。
+
+### 2.3 彙整步驟（把 CR 套回 `spec.md`）
+
+時機固定兩個點：**啟動 workflow 之前**、**Phase 3 規格同步時**。零碎的小 CR 不要每次都彙整，累積到這兩個點一起做。
+
+1. 若 `spec.v<N>.md` 尚未存在，先 `cp spec.md spec.v<N>.md` 凍結現行版。
+2. 依 CR 編號順序，把每個 CR 的「變更後」改寫進 `spec.md` 對應章節。正文寫**最終狀態**，不留「原本 X 改為 Y」的敘述（差異已在 CR 保存）；只有改既有功能需要前後對照的段落例外（§3 規則）。
+3. 兩個 CR 改同一段時後者勝，但後者的「取代」欄必須指名前者；沒指名就停下問使用者。
+4. 7.2 決策紀錄每個 CR 加一列，來源欄寫 `CR-NNN`；CR 帶來的 Q-n 進 7.1，未定案不得標 approved。
+5. 標頭版本列改為「第 N+1 版（approved；併入 CR-001～00n）」，「生效變更」列清空。
+6. 每個 CR 的狀態改「已併入第 N+1 版」，檔案保留。
+7. `cp spec.md spec.v<N+1>.md` 凍結新版。
+8. 若 design.md / requirements / traceability 已存在，由 system-architect 依本 skill 同步；CR 改到 API 契約或資料模型時要**重跑 Phase 3 gate**，不能只改文件。
+9. 跑連結檢查（§4），更新 `docs/specs/README.md` 的「最後更新」。
+10. 發布到外部平台時 spec 頁換成新版內容，CR 掛成子頁，7.2 的來源欄連到子頁。
+
+### 2.4 標頭
+
 - 標頭固定欄位（bullet）：
 
 ```markdown
@@ -33,6 +97,8 @@ small 規模（單檔修正、無 schema、無 API）可不寫 spec，直接走 
 - 對象：<哪些專案的團隊成員與串接方>；<不動的專案>
 - 程式基底：<project> `<分支>`（HEAD `<sha>`）。文中程式名稱都是連結，行號以此 commit 為準，分支變動後請以檔案內搜尋為主
 - 流程文件（程式細節、測試案例、任務切分在這裡）：docs/requirements/<slug>/、docs/sasd/<slug>/、docs/architecture/<slug>/design.md、相關 ADR   ← workflow 跑過才有
+- 生效變更：無   ← approved 後的 CR 定案時登記 `changes/CR-001-<topic>.md（未併入）`，**優先於正文**；彙整後清空
+- 版本快照：spec.v1.md   ← 每次凍結加一個
 ```
 
 ## 3. 必備章節（固定順序，七章）
@@ -66,11 +132,105 @@ small 規模（單檔修正、無 schema、無 API）可不寫 spec，直接走 
 - 命名、值、端點、錯誤碼在 spec 與 design.md 逐字一致；程式識別字保留英文，敘述用繁體中文。
 - 長度以讀者 15 分鐘讀完為準。
 
+### 4.1 技術文件撰寫與排版規範
+
+撰寫技術規格、系統設計、實作計畫及流程說明時，應優先考量人類讀者的閱讀體驗與資訊可掃讀性（Scannability），而非追求文字壓縮或最少行數。
+
+#### 1. 資訊分層
+
+- 使用明確的標題與子標題建立資訊層級。
+- 每個流程步驟應具有獨立的標題，標明執行角色與主要職責。
+- 當步驟包含多項邏輯時，應依資訊性質拆分為獨立區塊，例如前置條件、執行動作、判斷規則、例外處理及回傳結果。
+- 不得將多個獨立的邏輯單元塞入同一段落或同一個列表項目。
+
+#### 2. 流程描述
+
+- 一個步驟聚焦於一項主要職責。
+- 一個列表項目原則上只描述一項條件、動作或規則。
+- 條件分支應明確區分條件與對應行為。
+- 避免使用連續的箭頭（→）、分號或括號串接多項執行邏輯。
+- 不應為了維持單行描述而犧牲可讀性。
+
+#### 3. 選擇適當的呈現形式
+
+- 執行順序：使用編號或步驟標題。
+- 多項條件或規則：使用項目符號列表。
+- 欄位映射、狀態對照及條件分支：優先使用表格。
+- API Endpoint、程式碼及資料結構：使用獨立區塊或程式碼區塊。
+- 重要限制與關鍵行為：使用粗體標示。
+- 不同邏輯區塊之間應保留適當空行。
+
+#### 4. 控制資訊密度
+
+- 避免過長的段落與列表項目。
+- 當單一列表項目包含多個獨立動作、條件或例外時，應主動拆分。
+- 不必強制每個步驟使用相同的子標題，應依實際複雜度決定。
+- 簡單邏輯保持簡潔，複雜邏輯充分展開，避免過度排版。
+- 不得因重新組織內容而省略技術細節或改變原始語意。
+
+#### 5. 輸出前自我檢查
+
+完成文件後，應確認：
+
+- 讀者是否能僅透過標題理解整體流程？
+- 是否能快速定位特定條件、動作、例外及回傳結果？
+- 是否存在將多項邏輯壓縮在同一段落或列表項目的情況？
+- 是否需要反覆閱讀長句才能理解條件與行為的關係？
+- 是否在維持完整技術資訊的同時，提供清楚的視覺層級？
+
+若不符合上述要求，應先重新組織內容，再輸出文件。
+
+核心原則：精簡不等於壓縮。應減少冗餘資訊，而非減少必要的換行、段落與資訊層級。
+
+#### 6. 流程步驟的排版樣板（第 3 章核心機制、情境說明適用）
+
+每個步驟一個標題，標明角色與職責；步驟內依「條件／動作／規則／例外／回傳」拆區塊，對照與分支用表格；步驟之間以 `---` 分隔。反例：把八個角色的動作用分號與箭頭串成八個長列表項目。
+
+```markdown
+#### Step 1｜前端：顯示歷史對話入口
+
+**顯示條件（須全部滿足）：**
+
+- 使用者滑動至訊息列表頂端。
+- `historyLoadedAt` 為 `null`。
+
+**執行動作：**
+
+顯示「查看歷史對話」按鈕，使用者點擊後呼叫：
+
+`POST /conversations/:id/history`
+
+---
+
+#### Step 2｜MC Backend：入口驗證與取得 Lock
+
+**1. 權限與頻道驗證**
+
+- 驗證 conversation 屬於目前 business。
+- 驗證不通過則回傳 `422`。
+
+**2. 取得 Lock**
+
+若無法取得 Lock，則回傳 `409`。
+
+---
+
+#### Step 3｜MC Backend：計算 Cursor
+
+| 訊息類型 | ID 解析方式 |
+|---|---|
+| 文字 | 取完整 `sourceId` |
+| 圖片 | 取 `:photo:` 前段 |
+```
+
 ## 5. 與 workflow 的銜接
 
 - `jira-ticket-workflow` / `sasd-ticket.js` 以 `spec: "<workspace>/docs/specs/<slug>/spec.md"` 傳入；Phase 0 核對 spec 的相依分支與目前分支一致，Phase 1 的需求、Phase 3 的 API 契約以 spec 為準，agent 不得推翻 spec 已定案的決策，衝突時停下回報。
-- spec 的 7.1 待決若未清空，workflow 在 Phase 0 停下，要求先定案。
-- Phase 3 gate 通過後，orchestrator 委派 system-architect 依本 skill 同步 spec（只更新版本列、7.1 / 7.2、第 4 章契約的微調與「流程文件」列），這是 workflow 中唯一可寫 spec 的時機。
+- **標頭「生效變更」列的 CR 優先於正文**：agent 讀 spec 時必須一併讀取列出的 `changes/CR-NNN-*.md`，同一章節以 CR 的「變更後」為準；多個 CR 衝突以編號大者為準（其「取代」欄須指名前者，否則停下回報）。狀態仍為「提案」的 CR 不是契約，不得採用。
+- spec 的 7.1 待決若未清空，或生效變更列有未定案的 CR，workflow 在 Phase 0 停下，要求先定案。
+- 啟動 workflow 前建議先依 §2.3 彙整，讓生效變更列為空；若來不及彙整，Phase 3 規格同步時由 system-architect 一併彙整。
+- workflow 進行中發現 spec 需要調整：agent **不得**改 `spec.md`，停下回報；由使用者依 §2.2 開 CR、定案後登記到標頭，再以同一組 args 加 `resumeFromRunId` 續跑。
+- Phase 3 gate 通過後，orchestrator 委派 system-architect 依本 skill 同步 spec（只更新版本列、7.1 / 7.2、第 4 章契約的微調與「流程文件」列；標頭「生效變更」列若有 approved 的 CR，依 §2.3 彙整並凍結快照），這是 workflow 中唯一可寫 spec 的時機。
 - 沒有 spec 的票（small 規模或使用者直接給需求）：Phase 3 gate 通過後依本 skill 建立 spec，再進 Phase 4。
 
 ## 6. 骨架
@@ -83,6 +243,8 @@ small 規模（單檔修正、無 schema、無 API）可不寫 spec，直接走 
 - 對象：
 - 程式基底：
 - 流程文件：
+- 生效變更：無
+- 版本快照：
 
 ---
 
@@ -122,16 +284,20 @@ small 規模（單檔修正、無 schema、無 API）可不寫 spec，直接走 
 ### 7.1 待決
 | ID | 問題 | 建議 |
 ### 7.2 決策紀錄
-| 日期 | 決策 |
+| 日期 | 決策 | 來源 |
 ```
+
+CR 骨架見 §2.2，放在 `docs/specs/<slug>/changes/CR-NNN-<kebab-topic>.md`。
 
 ## 7. 完成前檢核
 
 - [ ] 標頭五個欄位齊全，程式基底有 HEAD sha，版本列有狀態
 - [ ] 第 2 章三張表（相依分支、相同功能決策、上線順序）都有，相依分支已用 git 核對
 - [ ] 第 3 章每個情境都有分角色步驟與圖；沒有 service / controller 實作碼
+- [ ] 排版符合 §4.1：每個步驟獨立標題、一個列表項目一件事、條件與行為分開、對照用表格、沒有用箭頭或分號把多段邏輯串成一行；完成 §4.1 第 5 點自我檢查
 - [ ] 第 4 章每支 API 都有參數表與代碼意圖表
 - [ ] 第 6 章只有手動排查項目
 - [ ] 第 7 章待決與 design.md（若有）一致；approved 時待決清空
+- [ ] 標頭「生效變更」列：approved 的 CR 已登記；彙整後已清空、CR 狀態已改「已併入」、7.2 有對應列、`spec.v<N>.md` 已凍結
 - [ ] 連結檢查無 `MISSING`；`docs/specs/README.md` 索引已加列
 - [ ] 回報使用者時列出路徑、版本與狀態

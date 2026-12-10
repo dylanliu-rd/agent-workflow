@@ -7,8 +7,13 @@
 ```
 docs/specs/
 └── <slug>/
-    └── spec.md
+    ├── spec.md                 # 現行版：workflow 讀這份；永遠是彙整後的完整規格
+    ├── spec.v1.md              # approved 當下凍結的快照，之後不動；每次彙整再凍結一份
+    └── changes/
+        └── CR-001-<kebab-topic>.md   # approved 後的變更請求，只寫差異；標頭「生效變更」列登記後優先於正文
 ```
+
+規格 approved 後要改動時**不改 `spec.md` 正文**：開 `changes/CR-NNN-<topic>.md`，定案後登記到 `spec.md` 標頭「生效變更」列，啟動 workflow 前或 Phase 3 規格同步時依 `spec-document` skill §2.3 彙整回 `spec.md` 並凍結新快照。
 
 `<slug>` 與 `docs/requirements`、`docs/sasd`、`docs/architecture`、`docs/tasks` 同名（規則見 `agent-workspace` skill），workflow 以 `docs/specs/<slug>/spec.md` 讀取。
 
@@ -33,7 +38,8 @@ docs/specs/
 
 | 文件 | slug | 一句話 | 最後更新 |
 |---|---|---|---|
-| [MC-232 SA文件：對話處理狀態與列表篩選後端](mc-232-conversation-state-processing/spec.md) | mc-232-conversation-state-processing | MC-232 系統分析：對話處理狀態（處理中／已完成）與列表篩選 — 後端 | 2026-12 |
+| [MC-232 SA文件：對話處理狀態與列表篩選後端](mc-232-conversation-state-processing/spec.md) | mc-232-conversation-state-processing | MC-232 系統分析：對話處理狀態（未處理／處理中／已完成）與列表篩選 — 後端（第十一版 approved，併入 CR-001：加 `none`、進入對話室才切處理中、移除新訊息自動回處理中；後端 `fe980203` 為第十版契約，CR-001 待實作；OQ-3、OQ-4（前端）待決） | 2026-12-10 |
+| [MC-425 SA文件：官網訊息歷史訊息載入 — 後端](mc-425-cyberbiz-history-messages/spec.md) | mc-425-cyberbiz-history-messages | MC-425 系統分析：EC 新增單串留言 cursor 分頁 API、MC 點擊載入歷史訊息並記錄已載完（基底 MC-215 / MC-222） | 2026-12 |
 | [MC-426P1 SA文件：本地環境EC與MC圖片互通（NGROK加LocalStack）](mc-426-image-message-local-env/spec.md) | mc-426-image-message-local-env | MC-426P1 SA 文件：本地環境 EC ↔ MC 圖片互通（NGROK 加 LocalStack 與 Local Scanner Worker） | 2026-12 |
 | [MC-426P2 SA文件：MC傳送純圖片訊息到EC](mc-426-image-message-to-ec/spec.md) | mc-426-image-message-to-ec | MC-426P2 SA 文件：MC 傳送純圖片訊息到 EC | 2026-12 |
 | [MC-428 SA文件：後台追蹤商品推薦對話並即時回覆](mc-428-agent-message-chatbox/spec.md) | mc-428-agent-message-chatbox | MC-428 系統分析：CHATBOX 後台追蹤商品推薦對話並即時回覆訪客 | 2026-12 |

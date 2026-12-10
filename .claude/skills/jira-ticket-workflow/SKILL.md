@@ -26,7 +26,7 @@ description: 使用者給 JIRA 票號（例如 abc-123、ABC-123、XYZ-456）加
 
 ## 2. 檢查既有進度
 
-1. **先看 `docs/specs/<slug>/spec.md`**（規格先行）：存在就以它為需求與契約來源，確認版本列為 approved、7.1 待決已清空；未定案先請使用者定案，不啟動 workflow。不存在且規模不是 small，先依 `spec-document` skill 與使用者一起寫 spec。
+1. **先看 `docs/specs/<slug>/spec.md`**（規格先行）：存在就以它為需求與契約來源，確認版本列為 approved、7.1 待決已清空；標頭「生效變更」列若有 CR，確認都已 approved（建議先依 `spec-document` §2.3 彙整），CR 優先於正文；未定案先請使用者定案，不啟動 workflow。不存在且規模不是 small，先依 `spec-document` skill 與使用者一起寫 spec。
 2. `ls docs/*/<slug>/`：存在就接續，不重做已完成階段。
 3. `git -C ../<project> branch --show-current` 與 `git status --short`：確認目前分支、是否有未提交改動，寫進 Phase 0 的「已確認事實」。
 
@@ -77,7 +77,7 @@ slug：abc-123-feature-name
 > …
 已確認事實：目前分支、既有文件路徑、已知受影響檔案
 已排除的事：例如「既有 API 不得更動」
-規格文件：docs/specs/<slug>/spec.md（只讀、不得推翻其決策；Phase 3 後由 system-architect 依 spec-document skill 同步）
+規格文件：docs/specs/<slug>/spec.md（只讀、不得推翻其決策；標頭「生效變更」列的 changes/CR-NNN-*.md 優先於正文；Phase 3 後由 system-architect 依 spec-document skill 同步並彙整 CR）
 限制：文件只寫工作區的 docs/*；docs/reference 只讀；不 commit；不碰 production / staging
 ```
 
