@@ -13,7 +13,7 @@
    ```markdown
    > 已於 <YYYY-MM-DD> 被《<新文件名>》取代，僅供歷史參考，內容可能已失效。
    ```
-4. 更新 `docs/reference/README.md` 的索引：移除舊文件那列（或標「已封存」）、登記新文件。
+4. 更新 `docs/reference/INDEX.md`（本地索引）：移除舊文件那列（或標「已封存」）、登記新文件。
 5. 檢查其他文件是否還連結到舊路徑：`grep -rn "<舊文件名>" docs`，改指向新文件。
 
 ## 已處理完的 PR 審查紀錄
@@ -30,7 +30,7 @@ PR 合併或關閉後，把 `docs/pr-review/` 的紀錄移到 `docs/archive/pr-r
    ```markdown
    > PR #<n> 已於 <YYYY-MM-DD> <合併|關閉>（<PR URL>）。審查紀錄封存，僅供歷史參考。
    ```
-4. `docs/pr-review/README.md` 若有進行中清單，移除該列。
+4. `docs/pr-review/INDEX.md` 的進行中清單移除該列。
 
 ## 不封存的東西
 

@@ -30,7 +30,8 @@ description: 說明本工作區（agent-workflow repo）的配置：.claude/agen
 │   │   │   ├── spec-document/          # 規格先行：接到需求先寫 docs/specs/<slug>/spec.md
 │   │   │   └── requesting-code-review/  # 派出唯讀審查 subagent 的方式與 prompt 範本
 │   │   └── workflows/
-│   │       └── sasd-ticket.js          # 把 orchestrator 流程寫成 Workflow，/workflows 可追蹤各 agent 進度
+│   │       ├── sasd-ticket.js          # 完整流程：把 orchestrator 流程寫成 Workflow，/workflows 可追蹤各 agent 進度
+│   │       └── sasd-change.js          # 變更模式：同一票的 approved CR 只處理差異（D0 定位 → D1 差異設計 → D2 實作 → D3 受影響測試 + 只審 diff）
 │   ├── docs/
 │   │   ├── specs/<slug>/spec.md        # 規格文件（規格先行；workflow 的輸入；不進 git，之後由外掛套件發布到外部平台）
 │   │   ├── requirements/<slug>/requirements.md
@@ -54,7 +55,7 @@ description: 說明本工作區（agent-workflow repo）的配置：.claude/agen
 
 ## 兩種執行方式
 
-- **Workflow（建議）**：`.claude/workflows/sasd-ticket.js`，確定性的 phase 控制流，`/workflows` 即時顯示每個 agent；args 契約見腳本開頭與 `jira-ticket-workflow` skill。
+- **Workflow（建議）**：`.claude/workflows/sasd-ticket.js`（完整流程）與 `.claude/workflows/sasd-change.js`（同一票之後的 CR 走變更模式，只處理差異），確定性的 phase 控制流，`/workflows` 即時顯示每個 agent；args 契約見腳本開頭與 `jira-ticket-workflow` skill。
 - **Agent 委派**：直接啟動 `orchestrator` agent，由它逐階段委派；沒有即時畫面，只能看 `docs/tasks/<slug>/tasks.md` 的 gate 表。
 
 兩者共用同一組 `.claude/agents/*.md` 角色定義與 `docs/` 落點。
@@ -75,7 +76,7 @@ description: 說明本工作區（agent-workflow repo）的配置：.claude/agen
 | 需求 | requirement-analyst | `docs/requirements/<slug>/requirements.md` |
 | 結構化分析 | sasd-analyst | `docs/sasd/<slug>/analysis.md`、`docs/sasd/<slug>/traceability.md` |
 | 設計 | system-architect | `docs/architecture/<slug>/design.md`、`docs/architecture/decisions/ADR-NNNN-*.md` |
-| 任務 | orchestrator | `docs/tasks/<slug>/tasks.md` |
+| 任務 | orchestrator | `docs/tasks/<slug>/tasks.md`；變更模式另有 `docs/tasks/<slug>/cr-NNN.md`（差異計畫） |
 | 實作 | developer | 目標專案的程式碼與測試；更新 `docs/tasks/<slug>/tasks.md` |
 | 驗證 | qa-engineer | 寫回 `docs/sasd/<slug>/traceability.md` |
 | 審查 | code-reviewer | 由 orchestrator 寫進 `docs/tasks/<slug>/tasks.md` 的「審查紀錄」 |

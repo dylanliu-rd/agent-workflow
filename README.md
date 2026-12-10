@@ -275,7 +275,7 @@ push 與開 PR 由人執行；agent 只提供指令。
 
 | 目錄 | 誰寫 | agent 讀不讀 | 說明 |
 |---|---|---|---|
-| `docs/reference/` | 人，或使用者明確指示「寫到 docs/reference」時由 agent 寫 | 讀 | 正式參考文件：SA 文件、架構文件、QA 測試項目、修正項目、連線架構等。命名 `<票號> <類型>：<主題>.md`，索引表在 `docs/reference/README.md` |
+| `docs/reference/` | 人，或使用者明確指示「寫到 docs/reference」時由 agent 寫 | 讀 | 正式參考文件：SA 文件、架構文件、QA 測試項目、修正項目、連線架構等。命名 `<票號> <類型>：<主題>.md`，索引表在 `docs/reference/INDEX.md`（不進 git） |
 | `docs/archive/` | 人（或使用者要求時由 agent 依 README 步驟封存） | 不讀 | 被取代的舊文件與已處理完的 PR 審查紀錄：`git mv` 過去、檔頭加「已於 <日期> 被《新文件》取代」、更新索引、修掉舊連結。步驟見 `docs/archive/README.md` |
 | `docs/tool/` | 人 | 不讀 | 操作手冊，失效直接改或刪，不封存 |
 | `docs/{requirements,sasd,architecture,tasks}/<slug>/` | 流程中的 agent | 讀寫 | 票的中間文件，不封存，完成與否看 `tasks.md` |

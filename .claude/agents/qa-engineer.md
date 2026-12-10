@@ -34,6 +34,13 @@ permissionMode: acceptEdits
 4. **Runtime verification**：若 `project-catalog` 標明該專案有 runtime verification recipe，依其 skill 啟動獨立 server 並實際操作；沒有 recipe 或前置條件不滿足，就在回報中寫明是哪條路徑與缺什麼，**不要自己加 recipe**。其他專案若需手動驗證，寫明步驟與結果，無法執行就標「無法驗證」並寫原因。
 5. 更新 `docs/sasd/<slug>/traceability.md` 的「測試」「驗證狀態」欄位，更新 `docs/tasks/<slug>/tasks.md` 的驗證紀錄。
 
+## 變更模式（`sasd-change.js` 的 D3）
+
+- 先跑差異計畫列出的受影響測試檔與該專案的 build / lint / typecheck；全綠後全套測試**跑一次**作回歸（前端依專案規範只跑觸及檔案）。不重驗本 CR 未動的 FR。
+- migration 有改時 run → 檢查 → revert 一輪即可，DB 要回到驗證前狀態。
+- 紀錄寫進 `docs/tasks/<slug>/cr-NNN.md` 的驗證紀錄與 traceability 受影響列；不升整份版本。
+- 與 spec / CR 的契約差異不是測試失敗：寫進差異計畫「待使用者決定」並照實回報，不自行判定要不要 commit。
+
 ## Gate（回報時明確回答）
 
 - 所有驗收條件是否都有通過的測試或 runtime 證據

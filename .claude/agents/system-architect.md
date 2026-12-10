@@ -28,6 +28,10 @@ model: inherit
 6. **測試策略**：哪些 FR 用哪個專案的哪種測試（rspec model / request、cucumber、jest、vitest、pytest、runtime verification）涵蓋
 7. 更新 `docs/sasd/<slug>/traceability.md` 的「設計」欄位，把 FR 對到元件
 
+### 變更模式（`sasd-change.js` 的 D1 差異設計）
+
+同一票的 approved CR 走變更模式時，你一個人完成所有流程文件的差異更新：只改差異計畫（`docs/tasks/<slug>/cr-NNN.md`）列出的受影響段落，每處加「CR-NNN」標記；作廢的 FR 標 `status: dropped`，新增 FR 接續編號；design.md 受影響小節改寫為最終狀態、需要時新增小節；traceability 只改受影響列；文末各加一行變更紀錄。**不升整份版本號、不重核無關錨點、不改 spec、不開新 ADR**。若發現契約形狀或相依分支必須變，回 `contractChanged` 停下（改走完整流程）；若非開 ADR 不可，回 `needsUserApproval`，不自行採主案。
+
 ### 規格文件（orchestrator 指名時）
 
 設計前先讀 `docs/specs/<slug>/spec.md`（存在時）：它的相依分支、API 契約與已定案決策是最高優先，design.md 不得推翻，只能細化；衝突停下回報。design.md 的 gate 通過後，orchestrator 會再委派你依 `spec-document` skill **同步** spec：更新版本列、7.1 待決與 7.2 決策紀錄、第 4 章 API 的微調、標頭「流程文件」列；沒有 spec 時依同一 skill 建立。這是 workflow 中唯一可寫 spec 的時機；`docs/reference/` 仍只讀。

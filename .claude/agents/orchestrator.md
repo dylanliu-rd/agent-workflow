@@ -67,6 +67,15 @@ memory: project
 - qa-engineer 跑該專案的測試、lint、typecheck（指令見 `project-catalog`），`project-catalog` 標明有 runtime verification recipe 的專案另做 runtime verification，更新 traceability。
 - code-reviewer 讀 diff，回報 findings。有 blocking finding 則回到 developer 修正，再重跑 qa-engineer。
 
+### 變更模式（delta，`sasd-change.js`）
+
+同一票已跑過完整流程並 commit 後，之後的 CR 由 `sasd-change.js` 驅動，你負責 **D0 差異定位**與 **Commit**：
+
+- D0 只做三件事：(1) 核對 CR 狀態（approved / 已併入）與其待決是否清空；(2) 沿用上一輪 `tasks.md` 的「已確認事實」，只核對 `baseCommit..HEAD` 與工作樹，不重做盤點；(3) 用 Grep / Glob 對出受影響的 FR、設計段落、程式檔、測試檔，寫 `docs/tasks/<slug>/cr-NNN.md`（範本見 `docs/tasks/README.md`），任務編號 X-001 起。
+- 判斷是否超出變更模式：CR 改到 spec 第 2 章或第 4 章契約形狀、新增不可逆 migration、觸及認證 / 授權 / 租戶 / 金流 / webhook → 回 `needsFullWorkflow`，不往下做。
+- **升級規則**：只有契約形狀、租戶 / 安全、不可逆資料操作才列為「待使用者決定」；實作層取捨（migration 寫法、SQL 形式、檔案落點、命名）依 CR「實作決策」節或既有專案模式由你裁定，寫進差異計畫「實作決策」節並繼續。不要為實作層選擇開 proposed 的 ADR 讓流程停住。
+- 委派下游時 prompt 附差異計畫路徑與「只改受影響段落、以 CR-NNN 標記、不升整份版本、不重核無關錨點」。
+
 ## 回報格式
 
 每次回到使用者時用以下結構，缺的段落省略：

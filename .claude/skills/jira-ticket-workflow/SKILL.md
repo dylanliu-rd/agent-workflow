@@ -62,6 +62,34 @@ Workflow({
 - Phase 3 gate 通過後腳本會再跑一步「規格同步」（system-architect 依 `spec-document` skill 同步或建立 `docs/specs/<slug>/spec.md`），結果在 `result.phases.specSync`。腳本會在 high-risk 的 Phase 3 之後停下並回傳 `approvalItems`。把結果整理給使用者；使用者決定後，以同一組 args 加上 `approved: true`、`decisions: "<逐字>"`、需要時 `commit: true`，並帶 `resumeFromRunId` 重跑，Phase 0–3 會直接命中快取（這些階段的 prompt 刻意不含 decisions）。
 - Phase 1–3 任一 gate 未過、Phase 4 任務 blocked、Phase 5 回修輪數用盡，腳本都會停下並在 `reason` 說明，不會硬推進。
 - 回傳物件含每個階段的結構化結果；仍依本檔第 5 節的格式回報使用者。
+- 同一票之後的需求變更不要重跑 `sasd-ticket`，改走第 3c 節的 `sasd-change`。
+
+## 3c. 變更模式：同一票已跑過完整流程後的 CR，以 `sasd-change` 只處理差異
+
+票已有 `docs/specs/<slug>/spec.md`、流程文件與上一輪 commit，之後的需求變更不重跑完整流程：使用者依 `spec-document` skill 開 `changes/CR-NNN-*.md` 並定案（含「實作決策」節）後，跑 `.claude/workflows/sasd-change.js`：
+
+```
+Workflow({
+  name: "sasd-change",
+  args: {
+    workspace: "<工作區絕對路徑>",
+    ticket: "ABC-123",
+    slug: "abc-123-xxx",                                           // 既有 slug
+    spec: "<工作區絕對路徑>/docs/specs/abc-123-xxx/spec.md",
+    cr: "<工作區絕對路徑>/docs/specs/abc-123-xxx/changes/CR-002-<topic>.md",  // approved 或已併入
+    baseCommit: "<上一輪 workflow 的 commit sha>",                    // D3 只審 baseCommit..HEAD
+    date: "2026-12-10",
+    projects: ["<專案或 worktree 絕對路徑>"],
+    branch: "feat/abc-123/xxx",
+    facts: [], excluded: [], decisions: "",
+    commit: true, customAgents: true, maxFixRounds: 1
+  }
+})
+```
+
+階段：D0 差異定位（orchestrator，沿用上一輪 `tasks.md` 的已確認事實，只核對 `baseCommit..HEAD`，寫 `docs/tasks/<slug>/cr-NNN.md`）→ D1 差異設計（system-architect 一次改 requirements / analysis / design / traceability 受影響段落，以 CR-NNN 標記，不升整份版本）→ D2 實作（developer 依差異計畫）→ D3（qa 只跑受影響測試後全套一次 ∥ code-reviewer 只審 diff）→ Commit。預估 6–8 個 agent。
+
+會自動停下改走完整流程的情況：CR 改到 spec 第 2 章（相依分支、上線順序）或第 4 章契約形狀（只增加合法值不算）、新增不可逆 migration、觸及認證 / 授權 / 租戶 / 金流 / webhook（D0 回 `needsFullWorkflow`）；D1 發現契約必須變（`contractChanged`）。升級規則：只有契約形狀、租戶 / 安全、不可逆資料操作才會變成「待使用者決定」；實作層取捨依 CR「實作決策」或既有專案模式由 orchestrator 在 D0 裁定並寫進差異計畫。
 
 ## 3b. 執行方式 B：直接委派 orchestrator agent（沒有 Workflow 時）
 

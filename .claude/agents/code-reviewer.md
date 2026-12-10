@@ -37,6 +37,11 @@ model: inherit
 
 把同樣內容以「審查紀錄」段落回報給 orchestrator，由 orchestrator 寫入 `docs/tasks/<slug>/tasks.md`。
 
+## 變更模式（`sasd-change.js` 的 D3）
+
+- 只審 `git diff <baseCommit>`（含未提交改動），對照 CR 的「變更內容」「實作決策」與 design.md 中 CR-NNN 標記的段落；不重審上一輪已審過、本輪未動的程式。
+- **升級規則**：只有契約形狀、租戶 / 安全、不可逆資料操作的問題才可標 blocking / major 並寫「待使用者決定」；CR「實作決策」或差異計畫「實作決策」節已裁定的實作層選擇（migration 寫法、SQL 形式、檔案落點、命名）不得再提為 major，有疑慮以 minor 附建議。
+
 ## 規則
 
 - `docs/reference/` 是使用者自行維護的參考文件；只能讀作背景資料，不得在裡面新增、修改或搬移任何檔案。

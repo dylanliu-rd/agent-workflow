@@ -36,13 +36,10 @@ docs/specs/
 
 ## 索引
 
+本地索引在 `INDEX.md`（與規格一樣不進 git），每份 spec 一列；寫完或更版時更新它，agent 找 spec 先看那裡。格式：
+
+```markdown
 | 文件 | slug | 一句話 | 最後更新 |
 |---|---|---|---|
-| [MC-232 SA文件：對話處理狀態與列表篩選後端](mc-232-conversation-state-processing/spec.md) | mc-232-conversation-state-processing | MC-232 系統分析：對話處理狀態（未處理／處理中／已完成）與列表篩選 — 後端（第十一版 approved，併入 CR-001：加 `none`、進入對話室才切處理中、移除新訊息自動回處理中；後端 `fe980203` 為第十版契約，CR-001 待實作；OQ-3、OQ-4（前端）待決） | 2026-12-10 |
-| [MC-425 SA文件：官網訊息歷史訊息載入 — 後端](mc-425-cyberbiz-history-messages/spec.md) | mc-425-cyberbiz-history-messages | MC-425 系統分析：EC 新增單串留言 cursor 分頁 API、MC 點擊載入歷史訊息並記錄已載完（基底 MC-215 / MC-222） | 2026-12 |
-| [MC-426P1 SA文件：本地環境EC與MC圖片互通（NGROK加LocalStack）](mc-426-image-message-local-env/spec.md) | mc-426-image-message-local-env | MC-426P1 SA 文件：本地環境 EC ↔ MC 圖片互通（NGROK 加 LocalStack 與 Local Scanner Worker） | 2026-12 |
-| [MC-426P2 SA文件：MC傳送純圖片訊息到EC](mc-426-image-message-to-ec/spec.md) | mc-426-image-message-to-ec | MC-426P2 SA 文件：MC 傳送純圖片訊息到 EC | 2026-12 |
-| [MC-428 SA文件：後台追蹤商品推薦對話並即時回覆](mc-428-agent-message-chatbox/spec.md) | mc-428-agent-message-chatbox | MC-428 系統分析：CHATBOX 後台追蹤商品推薦對話並即時回覆訪客 | 2026-12 |
-| [MC-429客服接手狀態、閒置自動切回AI與專人回覆規劃](mc-429-visitor-requested-agent/spec.md) | mc-429-visitor-requested-agent | MC-429：客服接手狀態（AI 回覆中 / 客服回覆中）、閒置自動切回 AI、專人回覆 — 規格規劃 | 2026-12 |
-| [MC-430 SA文件：CHATBOX 會話列表篩選器](mc-430-conversation-filters/spec.md) | mc-430-conversation-filters | MC-430 系統分析：CHATBOX 後台會話列表篩選器 | 2026-12 |
-| [MC-431 SA文件：客服上傳圖片與附件在widget展示](mc-431-agent-image-message/spec.md) | mc-431-agent-image-message | MC-431 系統分析：CHATBOX 客服上傳圖片與附件，widget 展示圖片並可下載 | 2026-12 |
+| [<票號> SA文件：<主題>](<slug>/spec.md) | <slug> | <一句話，含版本與狀態> | YYYY-MM-DD |
+```

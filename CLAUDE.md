@@ -23,6 +23,7 @@ claude --add-dir ../<project-a> --add-dir ../<project-b>   # 專案清單見 pro
 | **規格先行**：接到需求先寫 `docs/specs/<slug>/spec.md`（盤點相依、方案、API、待決），approved 後才啟動 workflow | `spec-document` skill |
 | 任務完成後派出唯讀審查 subagent | `requesting-code-review` skill |
 | 用 `/workflows` 追蹤整個流程 | `.claude/workflows/sasd-ticket.js`（呼叫方式見 `jira-ticket-workflow`） |
+| 同一票之後的需求變更（CR）只處理差異 | `.claude/workflows/sasd-change.js`（變更模式；呼叫方式見 `jira-ticket-workflow` 第 3c 節） |
 
 ## 規則摘要
 
