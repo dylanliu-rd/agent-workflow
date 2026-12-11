@@ -23,12 +23,13 @@ permissionMode: acceptEdits
    # 指令以 project-catalog 該專案段落為準，範例：
    # <project-a>（Rails）
    bin/rspec <改動對應的 spec> && bundle exec rubocop <改到的 rb 檔>
-   # <project-b>（Node）
-   yarn build && yarn lint && yarn test <pattern>
+   # <project-b>（Node）；測試指令若 project-catalog 指定本機包裝函式（如 mct）就用它，type 查不到再退回 yarn test 加旗標並告知使用者
+   yarn build && yarn lint && <project-catalog 指定的測試指令> <pattern>
    # <project-c>（Python）
    poetry run pytest <path> && poetry run ruff check <path>
    ```
    記錄確切指令與結果。失敗原文貼出，不要改寫。
+   前端專案的 `yarn lint` 通常只涵蓋 `src/`，而 pre-commit 的 lint-staged 也會對 `tests/**` 跑 eslint：觸及的測試檔另跑 `yarn eslint <檔>`，否則 commit 才會被 hook 擋下。
 2. **覆蓋檢查**：逐條 FR 比對是否有測試證明驗收條件；沒有就補測試（遵守該專案測試規範），補不了的列為缺口。
 3. **邊界與失敗路徑**：權限不足、跨租戶存取、空值、重複提交、併發、向下相容；跨專案契約（SSO 回跳 URL、token 格式、API 回應）兩端各驗一次。
 4. **Runtime verification**：若 `project-catalog` 標明該專案有 runtime verification recipe，依其 skill 啟動獨立 server 並實際操作；沒有 recipe 或前置條件不滿足，就在回報中寫明是哪條路徑與缺什麼，**不要自己加 recipe**。其他專案若需手動驗證，寫明步驟與結果，無法執行就標「無法驗證」並寫原因。
@@ -55,7 +56,7 @@ permissionMode: acceptEdits
 規則：
 
 - 涉及 **DB 查詢 / SQL、HTTP 端點、socket 推播、migration、跨專案契約** 的需求，最高證據只有 `unit-mock` 時**不得標 done**，一律列入回報的 `evidenceGaps`（`id`、`category`、`reason`），traceability 寫 `unit-mock（待人工驗證）`。純前端元件、純函式邏輯不算缺口。workflow 會因此停在 Phase 5 / D3 不 commit，直到使用者人工驗證或以 `acceptUnverified` 明示接受；這是刻意的，不要為了讓流程通過而省略缺口。
-- `project-catalog` 標明有 recipe 的專案（cyberbiz.co：`verify-cyberbiz`；message-center：`verify-message-center`）**必須**依其 skill 做 runtime 驗證：另起 port、以 recipe 的登入方式取 session、逐情境呼叫、DB 回讀、監聽推播、teardown 並以 `lsof` 證明關閉；改到既有資料先記前值、結束前還原。沒有對應 feature 檔時依該 skill 的通用步驟驗本票改到的端點，並在回報建議新增 feature 檔（不自行加到 recipe 以外的地方）。
+- `project-catalog` 標明有 recipe 的專案（cyberbiz.co：該 repo 內既有的 `.agents/skills/verify-cyberbiz/`；message-center：工作區 `.claude/skills/verify-message-center/`，以 `VERIFY_MC_ROOT` 指定要驗的 checkout 或 worktree）**必須**依其 skill 做 runtime 驗證：另起 port、以 recipe 的登入方式取 session、逐情境呼叫、DB 回讀、監聽推播、teardown 並以 `lsof` 證明關閉；改到既有資料先記前值、結束前還原。沒有對應 feature 檔時依該 skill 的通用步驟驗本票改到的端點，並在回報建議新增 feature 檔（不自行加到 recipe 以外的地方）。
 - 沒有 recipe 的專案不自行加 recipe，照舊標 `unverifiable` 與原因，但屬於上述類別的仍要列入 `evidenceGaps`。
 
 ## Gate（回報時明確回答）

@@ -87,7 +87,7 @@ message-center-chatbot ─▶ Gemini (Vertex AI)、BigQuery 商品 embedding、M
   - `frontend/src/{features,components,hooks,routes.tsx,locale,mocks}`；path alias `@/src/*`（注意有 `/src`）；backend alias `@/` → `src/`
 - **本機環境**：`backend/.env.example`：`APP_PORT=3000`、`CYBERBIZ_SSO_HOST=sso.lvh.me`、`CYBERBIZ_SSO_PORT=4000`、`CYBERBIZ_APP_STORE_HOST=app-store-api.lvh.me`、`WIDGET_CLIENT_URL=http://localhost:5174`。`yarn dev:login` 可不經 CYBERBIZ OAuth 直接登入（僅 `APP_ENV=development`）。
 - **本機設定檔（不進 git）**：`backend/.env`、`frontend/.env.local`。新開 worktree 後要先從原始 checkout 複製這兩個檔案（見 `agent-workspace`「目標專案的 worktree」）；前端測試需要 `VITE_API_URL`、`VITE_WEB_SOCKET_URL`，後端 migration / 測試需要 `POSTGRES_*`。
-- **Runtime verification recipe**：`.agents/skills/verify-message-center/`（另起 3001-3099 空 port 的 backend 實例、dev-login 取 cookie、`api.sh` 打端點、`socket_listen.mjs` 收 `business:<id>` 事件、`psql.sh` 回讀、`teardown.sh`；feature recipe 在 `features/`，MC-232 有 `conversation-processing-status.md`）；**qa-engineer 必讀**，涉及 DB / HTTP / socket / migration 的需求沒有 runtime 證據不得標 done（evidence gate）。
+- **Runtime verification recipe**：工作區的 `.claude/skills/verify-message-center/`（agent / skill 一律放工作區，不放目標 repo；以 `VERIFY_MC_ROOT` 指定 checkout 或 worktree；另起 3001-3099 空 port 的 backend 實例、dev-login 取 cookie、`api.sh` 打端點、`socket_listen.mjs` 收 `business:<id>` 事件、`psql.sh` 回讀、`teardown.sh`；feature recipe 在 `features/`，MC-232 有 `conversation-processing-status.md`）；**qa-engineer 必讀**，涉及 DB / HTTP / socket / migration 的需求沒有 runtime 證據不得標 done（evidence gate）。
 - **指令**
   ```bash
   cd <工作區上層目錄>/message-center/backend

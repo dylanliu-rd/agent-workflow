@@ -29,7 +29,8 @@ description: 說明本工作區（agent-workflow repo）的配置：.claude/agen
 │   │   │   ├── git-commit-convention/  # Conventional Commits + 繁中描述 + 分支與遠端規則
 │   │   │   ├── pull-request-convention/ # PR 四段架構與審查紀錄格式
 │   │   │   ├── spec-document/          # 規格先行：接到需求先寫 docs/specs/<slug>/spec.md
-│   │   │   └── requesting-code-review/  # 派出唯讀審查 subagent 的方式與 prompt 範本
+│   │   │   ├── requesting-code-review/  # 派出唯讀審查 subagent 的方式與 prompt 範本
+│   │   │   └── verify-message-center/   # message-center runtime verification recipe（scripts + features；目標 repo 不放 agent 設定）
 │   │   └── workflows/
 │   │       ├── sasd-ticket.js          # 完整流程：把 orchestrator 流程寫成 Workflow，/workflows 可追蹤各 agent 進度
 │   │       └── sasd-change.js          # 變更模式：同一票的 approved CR 只處理差異（D0 定位 → D1 差異設計 → D2 實作 → D3 受影響測試 + 只審 diff）
@@ -86,6 +87,7 @@ DEVELOPER_ROLE=backend   # backend | frontend | fullstack
 - **瀏覽器測試一律 silence mode**：前端專案的 vitest / playwright browser project必須以 `--run --browser.headless` 執行，不得用 watch 模式、不得讓它開出瀏覽器視窗；Playwright 腳本一律 `headless: true`。runtime 驗證用 curl、socket.io-client 或 headless 瀏覽器，不開 headed 瀏覽器、不為了展示起 dev server。
 - **不動使用者的服務**：使用者已在跑的 port（各專案的本機位址見 `project-catalog`）與 docker 容器不得關閉、重啟或占用；自己要 runtime 實例一律另起 port（例如 backend 3001、mock 8001），任務結束前全部關閉並以 `lsof` 證明。
 - **前端不跑整套測試**：前端專案若其規範檔指示只跑觸及的檔案，就只跑觸及的檔案（例如 `yarn test:jsdom <file>` / `yarn test:browser <file>`）。
+- **測試指令以 `project-catalog` 為準，含本機包裝指令**：若 `project-catalog` 為某專案指定了本機 shell 函式（例如包了 worker 上限的 jest 包裝），一律用它；執行前先 `type <函式名>`，查不到就退回 `project-catalog` 寫的等效原始指令與旗標，並在回報中告知使用者包裝指令未定義。不得只因為自己的 shell 沒有該函式就改跑未加限制的全套測試。
 
 ## 文件落點（所有 agent 共用）
 
@@ -133,7 +135,7 @@ DEVELOPER_ROLE=backend   # backend | frontend | fullstack
 - 文件裡引用專案檔案時寫 `../<project>/<path>`，例如 `../<project-a>/app/controllers/admin/oauth_controller.rb`。
 - 子 agent 跑指令時用 `cd <工作區上層目錄>/<project> && <cmd>`，或直接用絕對路徑；每次 Bash 呼叫的 cwd 不保證延續。
 - 工作區與目標專案是不同的 git repo，**`isolation: worktree` 不適用**（只會切工作區本身）；要平行派多個 developer 時，改以「互不重疊的檔案清單」分工。
-- **目標專案的 worktree**：同一張票要同時開兩條分支（依「開發者角色與分支策略」，例如 `backend` 角色的 `-backend` 與 `-fullstack`）時，由主 session 用 `git -C <工作區上層目錄>/<project> worktree add ../<project>-<短名> <branch>` 建在同層，再以 `workdirs` 傳給 workflow。**建好後必須立刻從原始 checkout 複製被 gitignore 的本機設定檔**（各專案清單見 `project-catalog` 的「本機設定檔」），否則 worktree 只有 `.env.example`，migration、測試、dev server 會因缺少密碼或 URL 失敗（例如 pg 的 `SASL: client password must be a string`）。例：
+- **目標專案的 worktree**：同一張票要同時開兩條分支（依「開發者角色與分支策略」，例如 `backend` 角色的 `-backend` 與 `-fullstack`）時，由主 session 用 `git -C <工作區上層目錄>/<project> worktree add ../<project>-<短名> <branch>` 建在同層，再以 `workdirs` 傳給 workflow。**從 `origin/main` 開新分支時必須加 `--no-track`**（`git worktree add ../<project>-<短名> -b <branch> --no-track origin/main`），再 `git push -u origin <branch>` 讓 upstream 是同名遠端分支；不加 `--no-track` 時 git 會把 upstream 設成 `origin/main`，之後任何「push 到 upstream」或 IDE 的同步按鈕都會直接推上 `main`（2026-12-11 MC-441 因此誤推三個 commit 到 `main`）。建完立刻以 `git rev-parse --abbrev-ref <branch>@{upstream}` 確認不是 `origin/main`。**建好後必須立刻從原始 checkout 複製被 gitignore 的本機設定檔**（各專案清單見 `project-catalog` 的「本機設定檔」），否則 worktree 只有 `.env.example`，migration、測試、dev server 會因缺少密碼或 URL 失敗（例如 pg 的 `SASL: client password must be a string`）。例：
   ```bash
   cp ../<project>/backend/.env ../<project>-<短名>/backend/.env
   cp ../<project>/frontend/.env.local ../<project>-<短名>/frontend/.env.local

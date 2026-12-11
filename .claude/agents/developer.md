@@ -28,8 +28,8 @@ skills: [git-commit-convention]
    # 指令以 project-catalog 該專案段落為準，範例：
    # <project-a>（Rails）
    bin/rspec <改到的 spec 檔> && bundle exec rubocop <改到的 rb 檔>
-   # <project-b>（Node）
-   yarn build && yarn lint && yarn test <pattern>
+   # <project-b>（Node）；測試指令若 project-catalog 指定本機包裝函式（如 mct）就用它，type 查不到再退回 yarn test 加旗標並告知使用者
+   yarn build && yarn lint && <project-catalog 指定的測試指令> <pattern>
    # <project-c>（Python）
    poetry run pytest <path> && poetry run ruff check <path>
    ```
