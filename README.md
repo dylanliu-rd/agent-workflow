@@ -12,6 +12,7 @@
 agent-workflow/                      # 本工作區（git repo）
 ├── CLAUDE.md                        # 每個 session 自動載入：啟動方式、先讀哪些 skill、規則摘要
 ├── README.md                        # 本檔
+├── .env.example                     # 本機設定範例（DEVELOPER_ROLE）；複製為 .env，不進 git
 ├── .claude/
 │   ├── agents/                      # 七個角色（下表）
 │   ├── skills/                      # 六個 skill（下表）
@@ -113,7 +114,61 @@ agent-workflow/                      # 本工作區（git repo）
    git config push.autoSetupRemote true
    ```
 
+6. 設定自己的開發者角色（決定前後端分工時的分支策略，見 `agent-workspace`「開發者角色與分支策略」）：
+
+   ```bash
+   cp .env.example .env
+   # 編輯 .env：DEVELOPER_ROLE=backend | frontend | fullstack
+   ```
+
+   `.env` 不進 git。沒填好就要求啟動 workflow 時，agent 會先問你角色並寫入，不會用猜的。
+
 機器相關的路徑（工作區絕對路徑）由 `jira-ticket-workflow` skill 在呼叫 Workflow 時以 `args.workspace` 填入，檔案裡沒有任何需要替換的佔位符。
+
+### 2.3 worktree 切換：`gwt`
+
+一張票常同時有兩條分支（例如 `-backend` 與 `-fullstack`），每條各一個 worktree 放在專案同層（`../<project>-<短名>`，見 `agent-workspace`「目標專案的 worktree」）。worktree 一多，`cd` 來 `cd` 去容易切錯，團隊本機用一個 shell function `gwt`（git worktree switch）以 fzf 選單切換。
+
+**安裝**（macOS，zsh）：
+
+1. 安裝 fzf：
+
+   ```bash
+   brew install fzf
+   ```
+
+2. 把下面這段加進 `~/.zshrc`（bash 使用者放 `~/.bashrc`，內容相同）。它必須是 function 而不是獨立腳本，`cd` 才會作用在目前的 shell：
+
+   ```bash
+   # Git Worktree Switch
+   gwt() {
+     local worktree
+     worktree=$(git worktree list | fzf \
+       --height=40% \
+       --reverse \
+       --prompt="Worktree > ") || return
+
+     cd "${worktree%%  *}"
+   }
+   ```
+
+3. 重新載入：`source ~/.zshrc`，確認 `type gwt` 顯示 `gwt is a shell function`。
+
+**使用**：
+
+| 操作 | 做法 |
+|---|---|
+| 切換 | 在任一 worktree 或主 checkout 內輸入 `gwt`，上下鍵或打字過濾（fzf 模糊比對分支名、路徑），Enter 進入；Esc 取消不動 |
+| 看有哪些 | 選單內容就是 `git worktree list`：`<路徑>  <HEAD sha> [<分支>]`，第一欄是路徑 |
+| 新增 | `git worktree add ../<project>-<短名> <branch>`（新分支加 `-b`）；建好後**先從主 checkout 複製被 gitignore 的本機設定檔**（`.env`、`.env.local`），否則 migration、測試會因缺憑證失敗 |
+| 移除 | `git worktree remove ../<project>-<短名>`，再 `git worktree prune`；分支本身不會被刪 |
+| 跨 repo | `gwt` 只列目前所在 repo 的 worktree；要切到另一個專案，先 `cd` 進那個專案再 `gwt` |
+
+**注意**：
+
+- `gwt` 是互動式指令，只給人用；agent 跑指令時用絕對路徑或 `git -C <路徑>`，不會呼叫它。
+- 兩個 worktree 不能 checkout 同一條分支；要在第二個 worktree 看同一分支，先開新分支或用 `git worktree add --detach`。
+- 刪除 worktree 目錄前先 `git worktree remove`，直接 `rm -rf` 會留下壞掉的紀錄，需 `git worktree prune` 清理。
 
 ---
 

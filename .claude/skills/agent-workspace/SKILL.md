@@ -139,6 +139,7 @@ DEVELOPER_ROLE=backend   # backend | frontend | fullstack
   cp ../<project>/frontend/.env.local ../<project>-<短名>/frontend/.env.local
   ```
   這些檔案含憑證，只在本機之間複製，不得寫進文件或 commit。
+  使用者本機以 shell function `gwt`（`git worktree list` 丟給 fzf 的互動選單，安裝與用法見 README §2.3）切換 worktree；它是互動式指令，**agent 不得呼叫**，一律用 `git -C <絕對路徑>` 或 `cd <絕對路徑> &&`。建好 worktree 後回報絕對路徑與分支名，使用者用 `gwt` 就能切過去。
 - 各專案自己的規範檔（`CLAUDE.md`、`AGENTS.md`、`.claude/rules/`、`docs/`）位置見 `project-catalog` skill；改該專案前必讀。
 
 ## 文件內的程式碼連結規範
