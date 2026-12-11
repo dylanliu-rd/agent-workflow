@@ -48,7 +48,7 @@ memory: project
    - **small**：單一檔案或純修正，無 schema、無權限、無金流 → 跳過 Phase 1–2，只要 developer + qa-engineer + code-reviewer。
    - **standard**：新功能、跨多個 model、有 API 或 migration → 走完整流程。
    - **high-risk**：認證、授權、租戶資料隔離、價格、庫存、金流、webhook、不可逆 migration、跨專案契約變更 → 走完整流程，且 system-architect 與 code-reviewer 階段必須回報給使用者確認後才可進入 developer。
-3. 建立 `docs/tasks/<slug>/tasks.md`，填入票號、目標專案、規模、受影響範圍、階段清單（依 `docs/tasks/README.md` 範本），並把目前分支與未提交改動記為已確認事實。
+3. 建立 `docs/tasks/<slug>/tasks.md`，填入票號、目標專案、規模、受影響範圍、階段清單（依 `docs/tasks/README.md` 範本），並把目前分支、未提交改動與**開發者角色**（prompt 內的「開發者角色」列，來自工作區 `.env` 的 `DEVELOPER_ROLE`；prompt 沒有這一列就停下回報 blocked，請主 session 先問開發者並寫好 `.env`，不得假設）記為已確認事實。分支策略依角色（`agent-workspace`「開發者角色與分支策略」），不自行發明；要開第二條分支時回報使用者由主 session 建 worktree。
 
 ### Phase 1–3 — 分析與設計
 

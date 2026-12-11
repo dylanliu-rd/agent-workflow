@@ -11,6 +11,7 @@ description: 說明本工作區（agent-workflow repo）的配置：.claude/agen
 <工作區上層目錄>/
 ├── agent-workflow/                 # 本工作區（git repo，Claude Code 在這裡啟動）
 │   ├── CLAUDE.md                   # 總說明：啟動方式、先讀哪些 skill、規則摘要
+│   ├── .env.example                # 本機設定範例；複製為 .env（不進 git）設定 DEVELOPER_ROLE
 │   ├── README.md                   # 給人看的安裝與協作說明
 │   ├── .claude/
 │   │   ├── agents/                 # SASD 多 agent 流程的角色定義
@@ -50,8 +51,28 @@ description: 說明本工作區（agent-workflow repo）的配置：.claude/agen
 ## 工作區是 git repo：什麼要 commit
 
 - **要**：`.claude/`（`project-catalog/SKILL.md` 除外）、`CLAUDE.md`、`README.md`、各 `docs/*` 的 README（含 `docs/pr-review`、`docs/archive/pr-review`）。只有流程本身被版本控制。
-- **不要**（已在 `.gitignore`）：規格與票的流程文件 `docs/{specs,requirements,sasd,architecture,tasks}/*`、`docs/pr-review/*`、`docs/reference/*`、`docs/archive/*`、`docs/tool/*`、真實的 `.claude/skills/project-catalog/SKILL.md`（含機器路徑）、`.claude/settings.local.json`、`.DS_Store`、密鑰、目標專案的程式碼。這些是本地開發文件，留在各自的 clone。
+- **不要**（已在 `.gitignore`）：`.env`（開發者角色等本機設定，範例在 `.env.example`）、規格與票的流程文件 `docs/{specs,requirements,sasd,architecture,tasks}/*`、`docs/pr-review/*`、`docs/reference/*`、`docs/archive/*`、`docs/tool/*`、真實的 `.claude/skills/project-catalog/SKILL.md`（含機器路徑）、`.claude/settings.local.json`、`.DS_Store`、密鑰、目標專案的程式碼。這些是本地開發文件，留在各自的 clone。
 - 工作區的 commit 由使用者決定時機；agent 在流程中不 commit 工作區，除非使用者要求。commit 訊息同樣依 `git-commit-convention`（type 常為 `docs`）。
+
+## 開發者角色與分支策略（`.env`）
+
+同一張票前後端要分工時，分支怎麼開取決於**使用這個工作區的人是誰**，不是票本身。角色設定在工作區根目錄的 `.env`（不進 git，範例 `.env.example`）：
+
+```
+DEVELOPER_ROLE=backend   # backend | frontend | fullstack
+```
+
+- 讀取方式：`grep -s '^DEVELOPER_ROLE=' <工作區>/.env`。**`.env` 不存在、沒有 `DEVELOPER_ROLE`、或值不是三者之一時，不得啟動 workflow**：先用 AskUserQuestion 問開發者的角色（必要時一併問其他 `.env.example` 列出的值），把答案寫進 `<工作區>/.env`（不存在就從 `.env.example` 複製再填），再重新讀取確認後才開始。不要用猜的、不要為了省一步就當成 `backend`。本團隊目前以後端開發為主，`.env.example` 的範例值因此是 `backend`，但那只是範例，不是 fallback。
+- 讀取時機：`jira-ticket-workflow` 解析輸入時讀一次，以 `role` 傳給 workflow；spec 第 2 章「相依分支／上線順序」要寫出採用的策略與實際分支名；Phase 0 把角色記進 `tasks.md` 的已確認事實。
+- 兩條分支都需要時，用下方「目標專案的 worktree」在同層各開一個 worktree。
+
+| `DEVELOPER_ROLE` | 第一條分支（單獨全綠） | 第二條分支 | 另一端由誰提供 |
+|---|---|---|---|
+| `backend`（預設） | `<base>-backend`：後端實作、測試、migration；PR 獨立可合 | 自 `-backend` 開 `<base>-fullstack`：在真實後端上做前端整合 | 前端在 fullstack 分支上做；前端 PR 的 base 是 `-backend`（或 `-backend` 合入後改 `main`） |
+| `frontend` | `<base>-frontend`：依 spec 第 4 章契約以 MSW / mock 完成前端；PR 獨立可合 | 自 `-frontend` 開 `<base>-fullstack`：接上真實後端（後端分支或 `main`）做整合與 e2e | 後端由後端分支提供；mock 的形狀必須與 spec 第 4 章逐字一致，整合時只換資料來源 |
+| `fullstack` | 單一 `<base>`：每個 commit 只碰一個 package | 不另開；要分 PR 時依 README 2.5 用 `cherry-pick -x` 拆 `-backend` / `-frontend` | — |
+
+`<base>` = `feat/<票號>/<kebab-slug>`（各 repo 慣例見 `git-commit-convention`）。不論角色，fullstack 分支都不是上推目標：正式 PR 一律從 `-backend` / `-frontend`（或拆分後的分支）送出。
 
 ## 兩種執行方式
 
@@ -112,7 +133,7 @@ description: 說明本工作區（agent-workflow repo）的配置：.claude/agen
 - 文件裡引用專案檔案時寫 `../<project>/<path>`，例如 `../<project-a>/app/controllers/admin/oauth_controller.rb`。
 - 子 agent 跑指令時用 `cd <工作區上層目錄>/<project> && <cmd>`，或直接用絕對路徑；每次 Bash 呼叫的 cwd 不保證延續。
 - 工作區與目標專案是不同的 git repo，**`isolation: worktree` 不適用**（只會切工作區本身）；要平行派多個 developer 時，改以「互不重疊的檔案清單」分工。
-- **目標專案的 worktree**：同一張票要同時開兩條分支（例如 backend 與 fullstack）時，由主 session 用 `git -C <工作區上層目錄>/<project> worktree add ../<project>-<短名> <branch>` 建在同層，再以 `workdirs` 傳給 workflow。**建好後必須立刻從原始 checkout 複製被 gitignore 的本機設定檔**（各專案清單見 `project-catalog` 的「本機設定檔」），否則 worktree 只有 `.env.example`，migration、測試、dev server 會因缺少密碼或 URL 失敗（例如 pg 的 `SASL: client password must be a string`）。例：
+- **目標專案的 worktree**：同一張票要同時開兩條分支（依「開發者角色與分支策略」，例如 `backend` 角色的 `-backend` 與 `-fullstack`）時，由主 session 用 `git -C <工作區上層目錄>/<project> worktree add ../<project>-<短名> <branch>` 建在同層，再以 `workdirs` 傳給 workflow。**建好後必須立刻從原始 checkout 複製被 gitignore 的本機設定檔**（各專案清單見 `project-catalog` 的「本機設定檔」），否則 worktree 只有 `.env.example`，migration、測試、dev server 會因缺少密碼或 URL 失敗（例如 pg 的 `SASL: client password must be a string`）。例：
   ```bash
   cp ../<project>/backend/.env ../<project>-<短名>/backend/.env
   cp ../<project>/frontend/.env.local ../<project>-<短名>/frontend/.env.local

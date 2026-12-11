@@ -31,6 +31,7 @@ export const meta = {
 //   commit       選填  Phase 5 全綠後是否 commit（預設 false；永不 push）
 //   acceptUnverified 選填  FR / NFR id 陣列或 'all'：使用者明示接受這些需求只有 unit-mock 證據（無 runtime / integration）仍視為全綠；未列入的證據缺口會讓 Phase 5 停下（evidence gate）
 //   branch       選填  程式碼必須落在的分支名；不符就停
+//   role         必填  'backend' | 'frontend' | 'fullstack'：開發者角色，取自工作區 .env 的 DEVELOPER_ROLE（jira-ticket-workflow 讀取後傳入；.env 未填好時 skill 必須先問開發者並寫入，不可猜）。只影響分支策略的說明，不改 phase 流程
 //   customAgents 選填  true 時以 .claude/agents 的自訂 agentType 啟動（需在 agent/ 啟動 Claude Code）
 //   maxFixRounds 選填  Phase 5 回修輪數上限（預設 2）
 // ---------------------------------------------------------------------------
@@ -50,6 +51,14 @@ const acceptUnverified = (args && args.acceptUnverified) || []
 const branch = (args && args.branch) || ''
 const customAgents = !!(args && args.customAgents)
 const maxFixRounds = (args && args.maxFixRounds) || 2
+const ROLE_STRATEGY = {
+  backend: '後端工程師：先開 <base>-backend 完成後端並單獨全綠（正式 PR 由它送出），再自它開 <base>-fullstack 在真實後端上整合前端；前端任務落在 fullstack 分支',
+  frontend: '前端工程師：先開 <base>-frontend 依 spec 第 4 章契約以 MSW / mock 完成前端並單獨全綠（正式 PR 由它送出），再自它開 <base>-fullstack 接上真實後端整合；mock 形狀須與契約逐字一致',
+  fullstack: '同一人做前後端：單一 <base> 分支，每個 commit 只碰一個 package，要分 PR 時依 README 2.5 以 cherry-pick 拆 -backend / -frontend',
+}
+const role = must(args && args.role, 'role')
+if (!ROLE_STRATEGY[role]) throw new Error(`args.role 必須是 backend | frontend | fullstack，收到 ${role}；請先確認工作區 .env 的 DEVELOPER_ROLE`)
+const roleNote = `開發者角色：${role}（取自工作區 .env 的 DEVELOPER_ROLE）。分支策略：${ROLE_STRATEGY[role]}。<base> = feat/<票號>/<kebab-slug>；fullstack 分支不是上推目標。詳見 agent-workspace skill「開發者角色與分支策略」。`
 
 let slug = (args && args.slug) || ''
 const spec = (args && args.spec) || ''
@@ -81,6 +90,7 @@ function preamble(role) {
     `票號：${ticket}`,
     `slug：${slug || '（由 Phase 0 決定）'}`,
     `今天日期：${date}`,
+    roleNote,
     `目標專案（絕對路徑）：${projects.length ? projects.join('、') : '（由 Phase 0 決定）'}`,
     `使用者原始需求（逐字）：\n> ${requirement.split('\n').join('\n> ')}`,
     facts.length ? `已確認事實：\n- ${facts.join('\n- ')}` : '',

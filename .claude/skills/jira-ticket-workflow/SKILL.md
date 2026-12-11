@@ -11,6 +11,7 @@ description: 使用者給 JIRA 票號（例如 abc-123、ABC-123、XYZ-456）加
 
 - 目前**沒有 JIRA 連線**（沒有 MCP server、沒有 `jira` CLI）。票內容必須由使用者提供；若使用者只給票號沒給需求，先問需求再開始，不要猜。
 - 先讀 `agent-workspace`（文件落點、slug、路徑規則）與 `project-catalog`（定位專案、指令、規範檔）。
+- **`.env` 必須填好才能啟動 workflow**：檢查 `<工作區>/.env` 的 `DEVELOPER_ROLE`（`backend` / `frontend` / `fullstack`）。不存在或不合法時，用 AskUserQuestion 問開發者角色，寫進 `.env`（不存在就 `cp .env.example .env` 再改值），讀回確認後才往下走。workflow 腳本的 `role` 為必填，沒給會直接拋錯。
 
 ## 1. 解析輸入
 
@@ -18,7 +19,8 @@ description: 使用者給 JIRA 票號（例如 abc-123、ABC-123、XYZ-456）加
 |---|---|---|
 | 票號 | 正規化為大寫 `<PROJECT>-<N>`；文件標頭用這個 | `abc-123` → `ABC-123` |
 | slug | 小寫票號 + kebab-case 功能名 | `abc-123-feature-name` |
-| 分支（只在使用者要求時建立） | 依該 repo 慣例；預設 `feat/<小寫票號>/<kebab>` | `feat/abc-123/feature-name` |
+| 分支（只在使用者要求時建立） | 依該 repo 慣例；預設 `feat/<小寫票號>/<kebab>`，前後端分工時依開發者角色加 `-backend` / `-frontend` / `-fullstack` 後綴 | `feat/abc-123/feature-name-backend` |
+| 開發者角色 | `grep -s '^DEVELOPER_ROLE=' <工作區>/.env`。**缺檔、缺值或值不合法時先停下**：以 AskUserQuestion 問開發者是 backend / frontend / fullstack，寫進 `.env` 後再繼續（見 §0 前提）；決定分支策略（`agent-workspace`「開發者角色與分支策略」），以 `role` 傳給 workflow，並寫進 Phase 0 已確認事實 | `backend` |
 | commit footer | `Refs: ABC-123` | |
 | 目標專案 | 使用者指定優先；否則依 `project-catalog` 的「定位捷徑」推斷，並在 Phase 0 回報讓使用者確認 | |
 
@@ -29,7 +31,7 @@ description: 使用者給 JIRA 票號（例如 abc-123、ABC-123、XYZ-456）加
 1. **先看 `docs/specs/<slug>/spec.md`**（規格先行）：存在就以它為需求與契約來源，確認版本列為 approved、7.1 待決已清空；標頭「生效變更」列若有 CR，確認都已 approved（建議先依 `spec-document` §2.3 彙整），CR 優先於正文；未定案先請使用者定案，不啟動 workflow。不存在且規模不是 small，先依 `spec-document` skill 與使用者一起寫 spec。
 2. `ls docs/*/<slug>/`：存在就接續，不重做已完成階段。
 3. `git -C ../<project> branch --show-current` 與 `git status --short`：確認目前分支、是否有未提交改動，寫進 Phase 0 的「已確認事實」。
-4. 需要另開分支平行作業（例如 backend 與 fullstack）時，依 `agent-workspace`「目標專案的 worktree」在同層建 worktree，**建好後先從原始 checkout 複製 `project-catalog` 列出的本機設定檔**（`.env`、`.env.local`），再把路徑放進 `projects` / `workdirs`。
+4. 需要另開分支平行作業時（依 `DEVELOPER_ROLE`：`backend` 角色是 `-backend` 與 `-fullstack`，`frontend` 角色是 `-frontend` 與 `-fullstack`），依 `agent-workspace`「目標專案的 worktree」在同層建 worktree，**建好後先從原始 checkout 複製 `project-catalog` 列出的本機設定檔**（`.env`、`.env.local`），再把路徑放進 `projects` / `workdirs`。
 
 ## 3. 執行方式 A（建議）：以 Workflow 跑 `sasd-ticket`，用 `/workflows` 追蹤
 
@@ -51,6 +53,7 @@ Workflow({
     facts: ["<project-b> 目前分支 feat/abc-123/feature-name，工作樹乾淨"],
     excluded: ["<project-a> 既有端點不得更動"],
     branch: "feat/abc-123/feature-name",      // 選填，不符就停
+    role: "backend",                        // 必填：backend | frontend | fullstack，取自工作區 .env 的 DEVELOPER_ROLE；.env 未填好要先問開發者並寫入，不可猜
     stopAfter: "phase5",                     // 或 "phase3"
     approved: false,                         // high-risk 的 Phase 3 核准
     decisions: "",                           // 使用者決策逐字，只進 Phase 4 之後
@@ -84,6 +87,7 @@ Workflow({
     projects: ["<專案或 worktree 絕對路徑>"],
     branch: "feat/abc-123/xxx",
     facts: [], excluded: [], decisions: "",
+    role: "backend",                                              // 必填，同 sasd-ticket：取自 .env 的 DEVELOPER_ROLE
     commit: true, customAgents: true, maxFixRounds: 1,
     acceptUnverified: []                                           // 同 sasd-ticket：evidence gate
   }
@@ -107,6 +111,7 @@ slug：abc-123-feature-name
 驗收目標 / 使用者給的 URL、情境：
 > …
 已確認事實：目前分支、既有文件路徑、已知受影響檔案
+開發者角色：backend（取自工作區 .env 的 DEVELOPER_ROLE；分支策略見 agent-workspace「開發者角色與分支策略」）
 已排除的事：例如「既有 API 不得更動」
 規格文件：docs/specs/<slug>/spec.md（只讀、不得推翻其決策；標頭「生效變更」列的 changes/CR-NNN-*.md 優先於正文；Phase 3 後由 system-architect 依 spec-document skill 同步並彙整 CR）
 限制：文件只寫工作區的 docs/*；docs/reference 只讀；不 commit；不碰 production / staging
@@ -124,7 +129,7 @@ orchestrator 會依 `.claude/agents/orchestrator.md` 走：Phase 0 定範圍與�
 
 ## 5. 回報格式（每次回到使用者）
 
-1. **票號與 slug**、目前階段與 gate 狀態
+1. **票號與 slug**、開發者角色與分支策略、目前階段與 gate 狀態
 2. **已產出文件**（`docs/...` 路徑；Phase 3 之後必含 `docs/specs/<slug>/spec.md` 的版本與狀態）
 3. **程式改動**（`../<project>/...` 檔案清單）與測試證據（指令 + 結果）
 4. **待使用者決定**（只列真的需要人決定的）

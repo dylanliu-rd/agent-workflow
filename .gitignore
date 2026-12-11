@@ -1,6 +1,8 @@
 # 本機雜項
 .DS_Store
 .claude/settings.local.json
+# 開發者角色等本機設定（範例在 .env.example）
+.env
 
 # 本地開發文件：票的流程文件、參考文件、封存、操作手冊、PR 審查紀錄，一律不進 git（只保留各目錄的 README）
 # 各目錄的本地索引 INDEX.md（specs / reference / pr-review）同樣不進 git：README 只放格式與規則，不列任何票、PR、slug

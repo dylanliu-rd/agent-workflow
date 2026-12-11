@@ -32,4 +32,5 @@ claude --add-dir ../<project-a> --add-dir ../<project-b>   # 專案清單見 pro
 - 不自行 commit、不碰 production / staging、不跑破壞性 migration。
 - **嚴禁把 `staging` 合併進任何其他分支**；功能分支需要別票的改動時，合併那張票的功能分支。
 - **絕不把 `origin/main` 當 push 目標**（`git push origin main`、`<branch>:main`、force push 都禁止），`main` 只經 PR 更新；新分支的 upstream 必須是同名遠端分支（`git push -u origin <同名分支>`，建議各 repo 設 `push.default current` 與 `push.autoSetupRemote true`）。見 `git-commit-convention`。
+- **開發者角色**：工作區根目錄 `.env` 的 `DEVELOPER_ROLE`（`backend` / `frontend` / `fullstack`，不進 git，範例 `.env.example`）決定前後端分工時的分支策略。**`.env` 沒填好不得啟動 workflow**：先用 AskUserQuestion 問開發者角色、寫進 `.env` 再開始，不可猜；本團隊目前以後端開發為主，所以範例值是 `backend`。規則見 `agent-workspace`「開發者角色與分支策略」。
 - 與使用者溝通用繁體中文；程式識別字保留英文。

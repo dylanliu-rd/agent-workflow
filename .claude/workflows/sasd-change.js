@@ -22,6 +22,7 @@ export const meta = {
 //   date         必填  'YYYY-MM-DD'
 //   projects     必填  目標專案絕對路徑陣列（可為 worktree）
 //   branch       選填  程式碼必須落在的分支名；不符就停
+//   role         必填  'backend' | 'frontend' | 'fullstack'：開發者角色（工作區 .env 的 DEVELOPER_ROLE；.env 未填好時 skill 先問開發者並寫入）；只影響分支策略的說明
 //   facts        選填  已確認事實（字串陣列）；上一輪 tasks.md「已確認事實」仍有效者由 D0 直接沿用
 //   excluded     選填  已排除的事 / 限制
 //   decisions    選填  使用者對 CR 實作決策的補充（逐字）
@@ -44,6 +45,9 @@ const baseCommit = must(args && args.baseCommit, 'baseCommit')
 const date = must(args && args.date, 'date')
 const projects = must(args && args.projects && args.projects.length ? args.projects : null, 'projects')
 const branch = (args && args.branch) || ''
+const role = must(args && args.role, 'role')
+if (!['backend', 'frontend', 'fullstack'].includes(role)) throw new Error(`args.role 必須是 backend | frontend | fullstack，收到 ${role}；請先確認工作區 .env 的 DEVELOPER_ROLE`)
+const roleNote = `開發者角色：${role}（工作區 .env 的 DEVELOPER_ROLE；分支策略見 agent-workspace skill「開發者角色與分支策略」：backend = -backend 先、再 -fullstack；frontend = -frontend 先（mock 依契約）、再 -fullstack；fullstack = 單一分支）。`
 const facts = (args && args.facts) || []
 const excluded = (args && args.excluded) || []
 const decisions = (args && args.decisions) || ''
@@ -78,6 +82,7 @@ function preamble(role) {
     `工作區：${WS}。文件只寫 docs/requirements、docs/sasd、docs/architecture、docs/tasks；docs/specs/<slug>/spec.md 與 ${cr} 只讀；docs/reference/ 只讀；文件內路徑相對於工作區根目錄，程式檔寫 ../<project>/<path>。`,
     `規格：${spec}（標頭「生效變更」列的 CR 優先於正文）。變更請求：${cr}（本輪唯一的需求來源；其「變更內容」表與「實作決策」節是契約，不得推翻、不得擴大）。`,
     `票號：${ticket}；slug：${slug}；今天日期：${date}`,
+    roleNote,
     `目標專案（絕對路徑）：${projects.join('、')}`,
     facts.length ? `已確認事實：\n- ${facts.join('\n- ')}` : '',
     excluded.length ? `已排除的事 / 限制：\n- ${excluded.join('\n- ')}` : '',

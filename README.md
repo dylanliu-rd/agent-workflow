@@ -138,8 +138,8 @@ flowchart LR
   D2[("程式碼、spec<br/>docs/architecture/&lt;slug&gt;/SD.md")]:::doc
   G2a{"agent：build / lint / test 全綠"}:::agent
   G2b{"人：依 SD 人工檢查 → tasks.md"}:::human
-  S25["2.5 分支切分（有分工時）<br/>-backend / -frontend"]
-  G25{"agent：後端分支單獨全綠"}:::agent
+  S25["2.5 分支切分（有分工時）<br/>依 DEVELOPER_ROLE：-backend / -frontend 先，再 -fullstack"]
+  G25{"agent：第一條分支單獨全綠"}:::agent
   S3["3 測試機<br/>merge 進 staging"]
   G3{"人：實測通過、push staging"}:::human
   S4["4 本地預審<br/>七類逐項"]
@@ -164,7 +164,7 @@ flowchart LR
 | 0 開工準備 | 從最新 `origin/main` 開 `feat/<ticket>/<topic>`，每票一個 worktree，upstream 設同名遠端；有分工時先定「正式上推的分支只含哪個 package」 | 分支、worktree、`docs/tasks/<slug>/tasks.md` 的已確認事實 | 人：範圍、目標專案、分工 |
 | 1 SA | 讀者不開 codebase 也能懂的系統分析：背景與問題、需求與驗收（FR / NFR）、現況分析（附程式連結）、方案比較與決策（D-xxx）、目標架構、API 規格、資料規格、失敗模式、風險與未決（Q-xx）、不做的事 | `docs/sasd/<slug>/SA.md`（或以 Phase 1–3 文件取代） | 人：簽核方案與決策 |
 | 2 開發 + SD | 以 `sasd-ticket` workflow 實作（§3.2）；SD 記「實際做成什麼、與 SA 差異、人要怎麼驗」：差異、最終架構、改動地圖、資料與部署、失敗模式與觀測、測試對照、人工檢查清單（S- / F- / R-）、已知限制、設計取捨、前端交接 | 程式碼、spec、`docs/architecture/<slug>/SD.md` | agent：build / lint / test 全綠；人：依 SD 第 7 章做人工檢查，結果寫回 tasks.md |
-| 2.5 分支切分（有分工時） | 全端分支上 **每個 commit 只碰一個 package**，之後從最新 `main` 各開 `-backend` / `-frontend`，`git cherry-pick -x` 整顆搬入 | 兩條各自獨立的分支 | agent：後端分支單獨 build / lint / test 全綠（驗「後端可單獨上線」） |
+| 2.5 分支切分（有分工時） | 依工作區 `.env` 的 `DEVELOPER_ROLE`（`agent-workspace`「開發者角色與分支策略」）：`backend`（本團隊預設）先開 `-backend` 完成後端並單獨 PR，再自它開 `-fullstack` 做前端整合；`frontend` 先開 `-frontend` 以 mock 依契約完成前端並單獨 PR，再開 `-fullstack` 接真實後端；`fullstack` 單一分支、**每個 commit 只碰一個 package**，要分 PR 時從最新 `main` 各開 `-backend` / `-frontend` 以 `git cherry-pick -x` 整顆搬入 | 兩條各自獨立的分支 | agent：第一條分支單獨 build / lint / test 全綠（驗「可單獨上線」） |
 | 3 測試機 | 在 staging worktree `merge --ff-only origin/staging`，先 `git merge-tree --write-tree origin/staging <分支>` 乾跑看衝突，再 `--no-ff` 合併；衝突以功能分支為準、staging 獨有內容保留；既有失敗用乾淨 `origin/staging` 重跑確認並記為非本票 | staging merge commit、人工檢查回報 | 人：測試機實測、push staging |
 | 4 本地預審 | 七類逐項審（§3.4） | `docs/pr-review/PR-<n>-<ticket>-<主題>.md`、修正 commit | 人：決定哪些不處理 |
 | 5 正式 PR | 四段式 PR 本文從 SD 抽；QA 清單 `docs/tasks/<slug>/qa.md` 從 SD 第 7 章抽 | PR、QA 清單 | 人：push、開 PR |
@@ -212,7 +212,7 @@ flowchart TD
 | 在 worktree 執行實作 | 給 `workdirs: { "<原始專案路徑>": "<worktree 路徑>" }`，Phase 4 起在 worktree 跑 |
 | 沒有 Workflow tool 的環境 | 說「用 orchestrator 走 SASD 流程」，由 orchestrator 逐階段委派 |
 
-`args` 完整契約（`workspace`、`ticket`、`requirement`、`date` 必填；`slug`、`projects`、`workdirs`、`facts`、`excluded`、`stopAfter`、`approved`、`decisions`、`commit`、`branch`、`customAgents`、`maxFixRounds` 選填）見 `jira-ticket-workflow` skill 與 `sasd-ticket.js` 開頭。
+`args` 完整契約（`workspace`、`ticket`、`requirement`、`date` 必填；`slug`、`projects`、`workdirs`、`facts`、`excluded`、`stopAfter`、`approved`、`decisions`、`commit`、`branch`、`customAgents`、`maxFixRounds` 選填；`role` 必填，取自 `.env` 的 `DEVELOPER_ROLE`，未填好要先問開發者）見 `jira-ticket-workflow` skill 與 `sasd-ticket.js` 開頭。
 
 ### 3.3 追蹤進度
 
