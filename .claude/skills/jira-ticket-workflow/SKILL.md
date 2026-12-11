@@ -29,6 +29,7 @@ description: 使用者給 JIRA 票號（例如 abc-123、ABC-123、XYZ-456）加
 1. **先看 `docs/specs/<slug>/spec.md`**（規格先行）：存在就以它為需求與契約來源，確認版本列為 approved、7.1 待決已清空；標頭「生效變更」列若有 CR，確認都已 approved（建議先依 `spec-document` §2.3 彙整），CR 優先於正文；未定案先請使用者定案，不啟動 workflow。不存在且規模不是 small，先依 `spec-document` skill 與使用者一起寫 spec。
 2. `ls docs/*/<slug>/`：存在就接續，不重做已完成階段。
 3. `git -C ../<project> branch --show-current` 與 `git status --short`：確認目前分支、是否有未提交改動，寫進 Phase 0 的「已確認事實」。
+4. 需要另開分支平行作業（例如 backend 與 fullstack）時，依 `agent-workspace`「目標專案的 worktree」在同層建 worktree，**建好後先從原始 checkout 複製 `project-catalog` 列出的本機設定檔**（`.env`、`.env.local`），再把路徑放進 `projects` / `workdirs`。
 
 ## 3. 執行方式 A（建議）：以 Workflow 跑 `sasd-ticket`，用 `/workflows` 追蹤
 
@@ -54,6 +55,7 @@ Workflow({
     approved: false,                         // high-risk 的 Phase 3 核准
     decisions: "",                           // 使用者決策逐字，只進 Phase 4 之後
     commit: false,                           // Phase 5 全綠後 commit；永不 push
+    acceptUnverified: [],                    // 使用者明示接受只有 unit-mock 證據的 FR id（或 'all'）；否則 evidence gate 會停在 Phase 5
     customAgents: false                      // 在 agent/ 啟動且 .claude/agents 已載入時可設 true
   }
 })
@@ -82,7 +84,8 @@ Workflow({
     projects: ["<專案或 worktree 絕對路徑>"],
     branch: "feat/abc-123/xxx",
     facts: [], excluded: [], decisions: "",
-    commit: true, customAgents: true, maxFixRounds: 1
+    commit: true, customAgents: true, maxFixRounds: 1,
+    acceptUnverified: []                                           // 同 sasd-ticket：evidence gate
   }
 })
 ```
@@ -117,6 +120,7 @@ orchestrator 會依 `.claude/agents/orchestrator.md` 走：Phase 0 定範圍與�
 - `project-catalog` 標明有 runtime verification recipe 的專案另做 runtime verification：有對應 recipe 才做，另起 port，不碰開發者正在跑的 server。
 - 跨專案的契約（例如 SSO 回跳 URL、token 格式、API 回應）要在 `traceability.md` 標明哪一邊驗證過。
 - 驗收條件未全過不得宣稱完成；部分完成要寫明缺哪些。
+- **Evidence gate**：涉及 DB 查詢、HTTP 端點、socket 推播、migration、跨專案契約的需求，只有 mock 單元測試（`unit-mock`）證據時不算通過；qa 列入 `evidenceGaps`，workflow 停在 Phase 5 / D3 且不 commit，回報列為「待人工驗證」。使用者人工驗過或明示接受後，以 `acceptUnverified: ["FR-002", …]`（或 `'all'`）加 `resumeFromRunId` 重跑才會 commit。有 recipe 的專案（cyberbiz.co `verify-cyberbiz`、message-center `verify-message-center`）qa 必須做 runtime 驗證，缺口才會自然消失。
 
 ## 5. 回報格式（每次回到使用者）
 

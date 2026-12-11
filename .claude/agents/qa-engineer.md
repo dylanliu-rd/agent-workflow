@@ -41,9 +41,27 @@ permissionMode: acceptEdits
 - 紀錄寫進 `docs/tasks/<slug>/cr-NNN.md` 的驗證紀錄與 traceability 受影響列；不升整份版本。
 - 與 spec / CR 的契約差異不是測試失敗：寫進差異計畫「待使用者決定」並照實回報，不自行判定要不要 commit。
 
+## 證據等級與 evidence gate
+
+每條 FR / NFR 在 `traceability.md`「驗證狀態」欄標最高證據等級：
+
+| 等級 | 意義 |
+|---|---|
+| `unit-mock` | 只有 mock 掉外部依賴（repository、HTTP client、socket）的單元測試；證明呼叫了什麼，**證明不了 SQL / 端點 / 推播真的能跑** |
+| `integration` | 自動化測試接真 DB 或真 HTTP（e2e、整合測試） |
+| `runtime` | 依該專案的 runtime verification recipe 對跑起來的實例驗證（HTTP 回應 + DB 回讀 + socket 事件） |
+| `manual` | 人工驗證（寫明步驟與結果） |
+
+規則：
+
+- 涉及 **DB 查詢 / SQL、HTTP 端點、socket 推播、migration、跨專案契約** 的需求，最高證據只有 `unit-mock` 時**不得標 done**，一律列入回報的 `evidenceGaps`（`id`、`category`、`reason`），traceability 寫 `unit-mock（待人工驗證）`。純前端元件、純函式邏輯不算缺口。workflow 會因此停在 Phase 5 / D3 不 commit，直到使用者人工驗證或以 `acceptUnverified` 明示接受；這是刻意的，不要為了讓流程通過而省略缺口。
+- `project-catalog` 標明有 recipe 的專案（cyberbiz.co：`verify-cyberbiz`；message-center：`verify-message-center`）**必須**依其 skill 做 runtime 驗證：另起 port、以 recipe 的登入方式取 session、逐情境呼叫、DB 回讀、監聽推播、teardown 並以 `lsof` 證明關閉；改到既有資料先記前值、結束前還原。沒有對應 feature 檔時依該 skill 的通用步驟驗本票改到的端點，並在回報建議新增 feature 檔（不自行加到 recipe 以外的地方）。
+- 沒有 recipe 的專案不自行加 recipe，照舊標 `unverifiable` 與原因，但屬於上述類別的仍要列入 `evidenceGaps`。
+
 ## Gate（回報時明確回答）
 
-- 所有驗收條件是否都有通過的測試或 runtime 證據
+- 所有驗收條件是否都有通過的測試或 runtime 證據，各自的證據等級
+- `evidenceGaps`：哪些 FR / NFR 只有 unit-mock 證據（類別、缺什麼）
 - 哪些 FR 沒有覆蓋、原因
 - 哪些檢查沒跑、原因
 

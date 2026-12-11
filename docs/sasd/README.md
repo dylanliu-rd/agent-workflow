@@ -81,5 +81,5 @@ flowchart LR
 |---|---|---|---|---|---|---|---|
 | FR-001 | P-1, BR-001 | | `../<project-a>` | | | 未驗證 | |
 
-驗證狀態：未驗證 / 測試通過 / runtime 通過 / 失敗 / 無法驗證（寫原因）
+驗證狀態：未驗證 / `unit-mock` 通過（涉及 DB / HTTP / socket / migration 時寫 `unit-mock（待人工驗證）`，不得算 done）/ `integration` 通過 / `runtime` 通過（依 recipe，附 RUN_DIR 與情境 ID）/ `manual` 通過 / 失敗 / 無法驗證（寫原因）。證據等級定義見 `.claude/agents/qa-engineer.md`。
 ```

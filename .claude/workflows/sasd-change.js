@@ -26,6 +26,7 @@ export const meta = {
 //   excluded     選填  已排除的事 / 限制
 //   decisions    選填  使用者對 CR 實作決策的補充（逐字）
 //   commit       選填  D3 全綠後是否 commit（預設 false；永不 push）
+//   acceptUnverified 選填  FR / NFR id 陣列或 'all'：使用者明示接受這些需求只有 unit-mock 證據仍視為全綠；未列入的證據缺口會讓 D3 停下（evidence gate）
 //   customAgents 選填  true 時以 .claude/agents 的自訂 agentType 啟動
 //   maxFixRounds 選填  D3 回修輪數上限（預設 1）
 //   workdirs     選填  { 原始專案路徑: worktree 路徑 }
@@ -47,6 +48,7 @@ const facts = (args && args.facts) || []
 const excluded = (args && args.excluded) || []
 const decisions = (args && args.decisions) || ''
 const wantCommit = !!(args && args.commit)
+const acceptUnverified = (args && args.acceptUnverified) || []
 const customAgents = !!(args && args.customAgents)
 const maxFixRounds = (args && args.maxFixRounds) || 1
 const workdirs = (args && args.workdirs) || {}
@@ -164,9 +166,21 @@ const QA = {
     bugs: STR_ARR,
     uncovered: STR_ARR,
     unverifiable: STR_ARR,
+    evidenceGaps: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          id: { type: 'string' },
+          category: { type: 'string', enum: ['db', 'http', 'socket', 'migration', 'integration', 'other'] },
+          reason: { type: 'string' },
+        },
+        required: ['id', 'category', 'reason'],
+      },
+    },
     summary: { type: 'string' },
   },
-  required: ['commands', 'failed', 'bugs', 'summary'],
+  required: ['commands', 'failed', 'bugs', 'evidenceGaps', 'summary'],
 }
 const REVIEW = {
   type: 'object',
@@ -349,9 +363,11 @@ const qaPrompt = (round) => [
   `受影響測試檔：${affectedTests.join('、') || '（見差異計畫）'}`,
   `文件：${D.crPlan}、${D.requirements}（${crId} 標記的 FR）、${D.traceability}`,
   '只跑：受影響的測試檔、該專案的 build / lint / typecheck（指令見 project-catalog）；全部綠後**全套測試跑一次**作回歸（前端例外：依專案規範只跑觸及檔案，不跑整套）。逐條核對 CR 對應的 FR 驗收條件；migration 有改時 run → 檢查 → revert 一輪即可。不重驗上一輪已驗過、本 CR 未動的 FR。',
+  '受影響的 FR / NFR 在 traceability「驗證狀態」欄標證據等級：unit-mock / integration / runtime / manual。project-catalog 標明有 runtime verification recipe 的專案**必須**依其 skill 對本 CR 改到的端點 / 查詢 / 推播做 runtime 驗證（另起 port、不動使用者的服務、結束 teardown）。',
+  '**Evidence gate**：本 CR 改到的 DB 查詢 / SQL、HTTP 端點、socket 推播、migration、跨專案契約，若最高證據只有 unit-mock，列入 evidenceGaps（id、category=db|http|socket|migration|integration|other、reason），不得標 done；純前端元件 / 純函式邏輯不算缺口。',
   `更新 ${D.traceability} 受影響列的「測試」「驗證狀態」欄與 ${D.crPlan} 的驗證紀錄。`,
   'failed 只在「本輪改動導致」的測試 / lint / build 失敗時為 true；既有失敗寫在 summary 並註明乾淨工作樹可重現。',
-  '回傳：commands（cmd、result）、failed、bugs、uncovered、unverifiable、summary。',
+  '回傳：commands（cmd、result）、failed、bugs、uncovered、unverifiable、evidenceGaps、summary。',
 ].filter(Boolean).join('\n')
 const reviewPrompt = (round) => [
   `## D3 審查（第 ${round} 輪，變更模式）`,
@@ -392,20 +408,27 @@ for (let round = 1; round <= maxFixRounds + 1; round++) {
   if (fix && fix.files) fix.files.forEach((f) => { if (!changedFiles.includes(f)) changedFiles.push(f) })
 }
 result.phases.d3 = { qa, review }
-const green = !!(qa && review && !qa.failed && !qa.bugs.length && !review.findings.some((f) => f.severity !== 'minor'))
-log(`D3 ${green ? '全綠' : '未全綠'}：qa failed=${qa ? qa.failed : 'n/a'}，review=${review ? review.verdict : 'n/a'}`)
+// Evidence gate：同 sasd-ticket.js——只有 unit-mock 證據的 DB / HTTP / socket / migration 需求未被 args.acceptUnverified 接受時不算全綠
+const evidenceGaps = (qa && qa.evidenceGaps) || []
+const openGaps = acceptUnverified === 'all' ? [] : evidenceGaps.filter((g) => !acceptUnverified.includes(g.id))
+result.evidenceGaps = evidenceGaps
+result.unverified = openGaps
+const green = !!(qa && review && !qa.failed && !qa.bugs.length && !review.findings.some((f) => f.severity !== 'minor') && !openGaps.length)
+log(`D3 ${green ? '全綠' : '未全綠'}：qa failed=${qa ? qa.failed : 'n/a'}，review=${review ? review.verdict : 'n/a'}，證據缺口=${openGaps.length}${evidenceGaps.length && !openGaps.length ? '（使用者已接受）' : ''}`)
+if (openGaps.length) log(`待人工驗證：${openGaps.map((g) => `${g.id}[${g.category}] ${g.reason}`).join('；')}`)
+const gapReason = openGaps.length ? `；evidence gate：${openGaps.map((g) => `${g.id}[${g.category}]`).join('、')} 只有 unit-mock 證據，待人工驗證或以 args.acceptUnverified 明示接受後 resume` : ''
 
 // ---------------------------------------------------------------------------
 // Commit（不 push）
 // ---------------------------------------------------------------------------
 if (!wantCommit) {
   result.stoppedAt = 'd3'
-  result.reason = green ? 'args.commit=false，未 commit' : 'D3 未全綠，未 commit'
+  result.reason = (green ? 'args.commit=false，未 commit' : 'D3 未全綠，未 commit') + gapReason
   return result
 }
 if (!green) {
   result.stoppedAt = 'd3'
-  result.reason = 'D3 未全綠，不 commit'
+  result.reason = 'D3 未全綠，不 commit' + gapReason
   return result
 }
 log(`${ticket} ${crId}：commit`)

@@ -65,6 +65,7 @@ memory: project
 ### Phase 5 — 驗證與審查
 
 - qa-engineer 跑該專案的測試、lint、typecheck（指令見 `project-catalog`），`project-catalog` 標明有 runtime verification recipe 的專案另做 runtime verification，更新 traceability。
+- **Evidence gate**：qa 回報的 `evidenceGaps`（涉及 DB / HTTP / socket / migration / 跨專案契約卻只有 unit-mock 證據的需求）視同 gate 未過：不得標 done、不得 commit，回報使用者時列為「待人工驗證」並附 recipe 指令；只有使用者明示接受（逐字記進 tasks.md）才可略過。有 recipe 的專案 qa 必須做 runtime 驗證，沒做就退回 qa。
 - code-reviewer 讀 diff，回報 findings。有 blocking finding 則回到 developer 修正，再重跑 qa-engineer。
 
 ### 變更模式（delta，`sasd-change.js`）

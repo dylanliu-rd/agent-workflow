@@ -112,6 +112,12 @@ description: 說明本工作區（agent-workflow repo）的配置：.claude/agen
 - 文件裡引用專案檔案時寫 `../<project>/<path>`，例如 `../<project-a>/app/controllers/admin/oauth_controller.rb`。
 - 子 agent 跑指令時用 `cd <工作區上層目錄>/<project> && <cmd>`，或直接用絕對路徑；每次 Bash 呼叫的 cwd 不保證延續。
 - 工作區與目標專案是不同的 git repo，**`isolation: worktree` 不適用**（只會切工作區本身）；要平行派多個 developer 時，改以「互不重疊的檔案清單」分工。
+- **目標專案的 worktree**：同一張票要同時開兩條分支（例如 backend 與 fullstack）時，由主 session 用 `git -C <工作區上層目錄>/<project> worktree add ../<project>-<短名> <branch>` 建在同層，再以 `workdirs` 傳給 workflow。**建好後必須立刻從原始 checkout 複製被 gitignore 的本機設定檔**（各專案清單見 `project-catalog` 的「本機設定檔」），否則 worktree 只有 `.env.example`，migration、測試、dev server 會因缺少密碼或 URL 失敗（例如 pg 的 `SASL: client password must be a string`）。例：
+  ```bash
+  cp ../<project>/backend/.env ../<project>-<短名>/backend/.env
+  cp ../<project>/frontend/.env.local ../<project>-<短名>/frontend/.env.local
+  ```
+  這些檔案含憑證，只在本機之間複製，不得寫進文件或 commit。
 - 各專案自己的規範檔（`CLAUDE.md`、`AGENTS.md`、`.claude/rules/`、`docs/`）位置見 `project-catalog` skill；改該專案前必讀。
 
 ## 文件內的程式碼連結規範

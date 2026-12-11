@@ -86,6 +86,8 @@ message-center-chatbot ─▶ Gemini (Vertex AI)、BigQuery 商品 embedding、M
   - `backend/src/integrations/{cyberbiz,line,facebook}`、`configs/`、`framework/`（session、passport）、`infrastructure/{database,storage}`
   - `frontend/src/{features,components,hooks,routes.tsx,locale,mocks}`；path alias `@/src/*`（注意有 `/src`）；backend alias `@/` → `src/`
 - **本機環境**：`backend/.env.example`：`APP_PORT=3000`、`CYBERBIZ_SSO_HOST=sso.lvh.me`、`CYBERBIZ_SSO_PORT=4000`、`CYBERBIZ_APP_STORE_HOST=app-store-api.lvh.me`、`WIDGET_CLIENT_URL=http://localhost:5174`。`yarn dev:login` 可不經 CYBERBIZ OAuth 直接登入（僅 `APP_ENV=development`）。
+- **本機設定檔（不進 git）**：`backend/.env`、`frontend/.env.local`。新開 worktree 後要先從原始 checkout 複製這兩個檔案（見 `agent-workspace`「目標專案的 worktree」）；前端測試需要 `VITE_API_URL`、`VITE_WEB_SOCKET_URL`，後端 migration / 測試需要 `POSTGRES_*`。
+- **Runtime verification recipe**：`.agents/skills/verify-message-center/`（另起 3001-3099 空 port 的 backend 實例、dev-login 取 cookie、`api.sh` 打端點、`socket_listen.mjs` 收 `business:<id>` 事件、`psql.sh` 回讀、`teardown.sh`；feature recipe 在 `features/`，MC-232 有 `conversation-processing-status.md`）；**qa-engineer 必讀**，涉及 DB / HTTP / socket / migration 的需求沒有 runtime 證據不得標 done（evidence gate）。
 - **指令**
   ```bash
   cd <工作區上層目錄>/message-center/backend
@@ -134,6 +136,7 @@ message-center-chatbot ─▶ Gemini (Vertex AI)、BigQuery 商品 embedding、M
   - `scripts/widgetLoader.ts` → 建置成 `public/widgetLoader-[VERSION].js`（店家網站用 `window.ChatBoxConfig = { widgetKey }` 載入）
   - `test/{features,scripts}`、`test/setup.ts`、`test/setup.browser.ts`
 - **環境**：`.env.local.example`：`VITE_WIDGET_URL=http://localhost:5173`、`VITE_API_URL=http://localhost:3000`。
+- **本機設定檔（不進 git）**：`.env.local`。新開 worktree 後要先從原始 checkout 複製。
 - **指令**
   ```bash
   cd <工作區上層目錄>/message-center-widget

@@ -29,6 +29,7 @@ export const meta = {
 //   approved     選填  high-risk 的 Phase 3 是否已獲使用者核准（預設 false）
 //   decisions    選填  使用者對開放問題 / 核准項目的決策（逐字；只進 Phase 4 之後的 prompt）
 //   commit       選填  Phase 5 全綠後是否 commit（預設 false；永不 push）
+//   acceptUnverified 選填  FR / NFR id 陣列或 'all'：使用者明示接受這些需求只有 unit-mock 證據（無 runtime / integration）仍視為全綠；未列入的證據缺口會讓 Phase 5 停下（evidence gate）
 //   branch       選填  程式碼必須落在的分支名；不符就停
 //   customAgents 選填  true 時以 .claude/agents 的自訂 agentType 啟動（需在 agent/ 啟動 Claude Code）
 //   maxFixRounds 選填  Phase 5 回修輪數上限（預設 2）
@@ -45,6 +46,7 @@ const stopAfter = (args && args.stopAfter) || 'phase5'
 const approved = !!(args && args.approved)
 const decisions = (args && args.decisions) || ''
 const wantCommit = !!(args && args.commit)
+const acceptUnverified = (args && args.acceptUnverified) || []
 const branch = (args && args.branch) || ''
 const customAgents = !!(args && args.customAgents)
 const maxFixRounds = (args && args.maxFixRounds) || 2
@@ -178,9 +180,21 @@ const QA = {
     bugs: STR_ARR,
     uncovered: STR_ARR,
     unverifiable: STR_ARR,
+    evidenceGaps: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          id: { type: 'string' },
+          category: { type: 'string', enum: ['db', 'http', 'socket', 'migration', 'integration', 'other'] },
+          reason: { type: 'string' },
+        },
+        required: ['id', 'category', 'reason'],
+      },
+    },
     summary: { type: 'string' },
   },
-  required: ['commands', 'failed', 'bugs', 'summary'],
+  required: ['commands', 'failed', 'bugs', 'evidenceGaps', 'summary'],
 }
 
 const REVIEW = {
@@ -441,10 +455,12 @@ const qaPrompt = (round) => [
   wdNote,
   `改動檔案：${changedFiles.join('、')}`,
   `文件：${D.tasks}${small ? '' : `、${D.requirements}、${D.traceability}`}`,
-  '跑該專案完整的 build / lint / 測試（指令見 project-catalog），逐條驗收條件核對；project-catalog 標明有 runtime verification recipe 的專案才做 runtime；本機無法跑的標 unverifiable 並寫原因。',
+  '跑該專案完整的 build / lint / 測試（指令見 project-catalog），逐條驗收條件核對。',
+  '每條 FR / NFR 在 traceability「驗證狀態」欄標證據等級：unit-mock（只有 mock 外部依賴的單元測試）/ integration（真 DB 或真 HTTP 的自動化測試）/ runtime（依 recipe 對跑起來的實例驗證）/ manual（人工）。project-catalog 標明有 runtime verification recipe 的專案**必須**依其 skill 做 runtime 驗證（另起 port、不動使用者的服務、結束 teardown）；沒有 recipe 的專案不自行加。',
+  '**Evidence gate**：凡涉及 DB 查詢 / SQL、HTTP 端點、socket 推播、migration、跨專案契約的需求，若最高證據只有 unit-mock，一律列入 evidenceGaps（id、category=db|http|socket|migration|integration|other、reason=缺什麼），不得標 done；純前端元件 / 純函式邏輯不算缺口。本機無法跑的其他項目標 unverifiable 並寫原因。',
   `更新 ${D.traceability} 的「測試」「驗證狀態」欄與 ${D.tasks} 的驗證紀錄。`,
   'failed 只在「本票改動導致」的測試 / lint / build 失敗時為 true；既有失敗寫在 summary 並註明乾淨工作樹可重現。',
-  '回傳：commands（cmd、result）、failed、bugs、uncovered、unverifiable、summary。',
+  '回傳：commands（cmd、result）、failed、bugs、uncovered、unverifiable、evidenceGaps、summary。',
 ].filter(Boolean).join('\n')
 const reviewPrompt = (round) => [
   `## Phase 5 審查（第 ${round} 輪）`,
@@ -485,20 +501,27 @@ for (let round = 1; round <= maxFixRounds + 1; round++) {
   if (fix && fix.files) fix.files.forEach((f) => { if (!changedFiles.includes(f)) changedFiles.push(f) })
 }
 result.phases.phase5 = { qa, review }
-const green = !!(qa && review && !qa.failed && !qa.bugs.length && !review.findings.some((f) => f.severity !== 'minor'))
-log(`Phase 5 ${green ? '全綠' : '未全綠'}：qa failed=${qa ? qa.failed : 'n/a'}，review=${review ? review.verdict : 'n/a'}`)
+// Evidence gate：qa 列出的證據缺口（只有 unit-mock 證據的 DB / HTTP / socket / migration 需求）除非使用者以 args.acceptUnverified 明示接受，否則視為未全綠、不 commit
+const evidenceGaps = (qa && qa.evidenceGaps) || []
+const openGaps = acceptUnverified === 'all' ? [] : evidenceGaps.filter((g) => !acceptUnverified.includes(g.id))
+result.evidenceGaps = evidenceGaps
+result.unverified = openGaps
+const green = !!(qa && review && !qa.failed && !qa.bugs.length && !review.findings.some((f) => f.severity !== 'minor') && !openGaps.length)
+log(`Phase 5 ${green ? '全綠' : '未全綠'}：qa failed=${qa ? qa.failed : 'n/a'}，review=${review ? review.verdict : 'n/a'}，證據缺口=${openGaps.length}${evidenceGaps.length && !openGaps.length ? '（使用者已接受）' : ''}`)
+if (openGaps.length) log(`待人工驗證：${openGaps.map((g) => `${g.id}[${g.category}] ${g.reason}`).join('；')}`)
 
 // ---------------------------------------------------------------------------
 // Commit（不 push）
 // ---------------------------------------------------------------------------
+const gapReason = openGaps.length ? `；evidence gate：${openGaps.map((g) => `${g.id}[${g.category}]`).join('、')} 只有 unit-mock 證據，待人工驗證或以 args.acceptUnverified 明示接受後 resume` : ''
 if (!wantCommit) {
   result.stoppedAt = 'phase5'
-  result.reason = green ? 'args.commit=false，未 commit' : 'Phase 5 未全綠，未 commit'
+  result.reason = (green ? 'args.commit=false，未 commit' : 'Phase 5 未全綠，未 commit') + gapReason
   return result
 }
 if (!green) {
   result.stoppedAt = 'phase5'
-  result.reason = 'Phase 5 未全綠，不 commit'
+  result.reason = 'Phase 5 未全綠，不 commit' + gapReason
   return result
 }
 log(`${ticket}：commit`)
